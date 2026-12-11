@@ -50,7 +50,7 @@ export default async function Home() {
       </header>
 
       {upcoming ? (
-        <Card className="overflow-hidden bg-accent text-white border-0">
+        <Card className="overflow-hidden brand-grad text-white border-0">
           <div className="p-5 md:p-7 grid gap-5 md:grid-cols-[1fr_auto] items-end">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[.14em] text-white/70">Next episode</p>

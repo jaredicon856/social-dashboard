@@ -25,7 +25,7 @@ export function SideNav({ pending, email }: { pending: number; email: string }) 
   const path = usePathname();
   return (
     <aside className="hidden md:flex fixed inset-y-0 left-0 w-64 flex-col border-r border-line bg-bg px-4 py-6">
-      <div className="px-2 mb-8"><Logo /></div>
+      <div className="px-2 mb-8"><Logo height={76} /></div>
       <nav className="flex flex-col gap-1">
         {ITEMS.map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} aria-current={active(path, href) ? "page" : undefined}

@@ -27,13 +27,13 @@ export function kindOf(p: PostRow, kinds: Map<string, string>): Kind {
 }
 
 export const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
-  Idea: { bg: "#eceae3", fg: "#6b665a" },
+  Idea: { bg: "#eeeaf0", fg: "#625c70" },
   "In progress": { bg: "#dde8f6", fg: "#27538a" },
   "Ready for approval": { bg: "#fbefd2", fg: "#8a5a05" },
   Approved: { bg: "#dcefdc", fg: "#216a2c" },
-  Scheduled: { bg: "#d6ece9", fg: "#0e5f5c" },
-  Live: { bg: "#0e5f5c", fg: "#ffffff" },
-  Done: { bg: "#e6e0d2", fg: "#4f4a3f" },
+  Scheduled: { bg: "#dff3f8", fg: "#0a6b84" },
+  Live: { bg: "#8e3b90", fg: "#ffffff" },
+  Done: { bg: "#ebe2d6", fg: "#4f4538" },
 };
 
 export const PLATFORM_LABEL: Record<string, string> = { instagram: "IG", facebook: "FB", youtube: "YT", linkedin: "LI" };

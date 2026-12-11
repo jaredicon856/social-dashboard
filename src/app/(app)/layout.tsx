@@ -9,7 +9,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-dvh">
       <SideNav pending={pending} email={w.user.email} />
-      <div className="md:hidden px-5 pt-[max(env(safe-area-inset-top),14px)] pb-1"><Logo size={24} /></div>
+      <div className="md:hidden px-5 pt-[max(env(safe-area-inset-top),14px)] pb-1"><Logo height={52} /></div>
       <main className="md:pl-64 px-4 md:px-10 pt-4 md:pt-9 pb-28 md:pb-16 max-w-[1280px] mx-auto md:mx-0 md:max-w-none">
         <div className="max-w-[1100px]">
           {w.readOnly && <p className="mb-4 rounded-xl bg-sun-soft text-[#7a5200] px-4 py-2.5 text-sm font-medium">Demo data. Changes are not saved.</p>}

@@ -28,7 +28,7 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
   return (
     <div className="space-y-6">
       <Link href="/cast" className="inline-flex items-center gap-1 text-sm font-semibold text-muted"><ChevronLeft size={16} /> Cast</Link>
-      <Card className="bg-accent text-white border-0 p-5 md:p-7">
+      <Card className="brand-grad text-white border-0 p-5 md:p-7">
         <p className="text-[11px] font-bold uppercase tracking-[.14em] text-white/70">{season?.name ?? "Cast member"}{m.business ? ` · ${m.business}` : ""}</p>
         <h1 className="display text-[34px] md:text-[44px] font-semibold leading-tight">{m.name}</h1>
         <div className="mt-3 flex flex-wrap items-end gap-x-8 gap-y-2">
