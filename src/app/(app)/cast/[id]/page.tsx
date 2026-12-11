@@ -1,0 +1,85 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ChevronLeft, Circle, CircleCheck, ListChecks } from "lucide-react";
+import { loadWorkspace } from "@/lib/data";
+import { diffDays } from "@/lib/scheduling";
+import { cycleKinds, fmtDate, fmtTime, kindOf, todayIso } from "@/lib/ui";
+import { OpenPost } from "@/components/OpenPost";
+import { EpisodeDate } from "@/components/EpisodeDate";
+import { NewPostButton } from "@/components/CreatePost";
+import { Card, KindDot, Platforms, StatusBadge } from "@/components/ui";
+
+const ORDER = ["Prep", "Approve", "Pre-episode / Press", "Episode", "Post-episode", "Upsell", "Review"];
+
+export default async function CastMember({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const w = await loadWorkspace();
+  const m = w.cast.find((c) => c.id === id);
+  if (!m) notFound();
+  const today = todayIso();
+  const kinds = cycleKinds(w);
+  const season = w.seasons.find((s) => s.id === m.season_id);
+  const mine = w.posts.filter((p) => p.cast_member_id === m.id).sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date));
+  const phases = [...new Set([...ORDER, ...mine.map((p) => p.phase ?? "Other")])].filter((ph) => mine.some((p) => (p.phase ?? "Other") === ph));
+  const days = m.episode_date ? diffDays(m.episode_date, today) : null;
+  const isDone = (s: string) => ["Done", "Live"].includes(s);
+  const posts = mine.filter((p) => p.item_kind === "post");
+
+  return (
+    <div className="space-y-6">
+      <Link href="/cast" className="inline-flex items-center gap-1 text-sm font-semibold text-muted"><ChevronLeft size={16} /> Cast</Link>
+      <Card className="bg-accent text-white border-0 p-5 md:p-7">
+        <p className="text-[11px] font-bold uppercase tracking-[.14em] text-white/70">{season?.name ?? "Cast member"}{m.business ? ` · ${m.business}` : ""}</p>
+        <h1 className="display text-[34px] md:text-[44px] font-semibold leading-tight">{m.name}</h1>
+        <div className="mt-3 flex flex-wrap items-end gap-x-8 gap-y-2">
+          <div>
+            <p className="text-white/70 text-xs font-semibold uppercase tracking-wider">Episode</p>
+            <p className="display text-2xl font-semibold">{m.episode_date ? fmtDate(m.episode_date, { weekday: "long", month: "long", day: "numeric" }) : "No date yet"}</p>
+            {!m.episode_date_confirmed && m.episode_date && <p className="text-xs text-white/75 mt-0.5">Date not confirmed yet</p>}
+          </div>
+          {days !== null && <div><p className="text-white/70 text-xs font-semibold uppercase tracking-wider">{days >= 0 ? "Countdown" : "Released"}</p><p className="display text-2xl font-semibold">{Math.abs(days)} days {days >= 0 ? "to go" : "ago"}</p></div>}
+          <div><p className="text-white/70 text-xs font-semibold uppercase tracking-wider">Posts live</p><p className="display text-2xl font-semibold">{posts.filter((p) => isDone(p.status)).length} / {posts.length}</p></div>
+        </div>
+        {m.episode_date && <EpisodeDate castId={m.id} date={m.episode_date} readOnly={w.readOnly} />}
+      </Card>
+
+      <div className="flex items-center justify-between">
+        <h2 className="display text-2xl font-semibold">The plan</h2>
+        <div className="flex gap-2">
+          <Link href={`/posts?cast=${m.id}`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold"><ListChecks size={16} /> All posts</Link>
+          <NewPostButton cast={w.cast.map((c) => ({ id: c.id, name: c.name }))} castId={m.id} readOnly={w.readOnly} />
+        </div>
+      </div>
+
+      <ol className="space-y-5">
+        {phases.map((ph) => {
+          const items = mine.filter((p) => (p.phase ?? "Other") === ph);
+          return (
+            <li key={ph}>
+              <p className="text-[11px] font-bold uppercase tracking-[.12em] text-muted mb-2">{ph}</p>
+              <Card className="divide-y divide-line">
+                {items.map((p) => {
+                  const task = p.item_kind === "task";
+                  const past = p.scheduled_date < today && !isDone(p.status);
+                  return (
+                    <OpenPost key={p.id} id={p.id} className="w-full text-left flex items-start gap-3 p-4">
+                      <span className="mt-0.5 text-accent shrink-0">{isDone(p.status) ? <CircleCheck size={20} /> : <Circle size={20} className="text-line" />}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className={task ? "block text-[15px] text-ink/80" : "block font-semibold leading-snug"}>{task ? p.title : p.title.split("·").pop()?.replace(/\s*\(.*$/, "").trim()}</span>
+                        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                          <span className={past ? "text-hot font-semibold" : ""}>{fmtDate(p.scheduled_date)}{!task && ` · ${fmtTime(p.scheduled_time)}`}</span>
+                          {task ? <span>Task · {p.owner_text}</span> : <><KindDot kind={kindOf(p, kinds)} size={7} /><Platforms list={w.platforms.filter((x) => x.post_id === p.id).map((x) => x.platform)} /></>}
+                        </span>
+                      </span>
+                      {!task && <StatusBadge status={p.status} className="self-start" />}
+                    </OpenPost>
+                  );
+                })}
+              </Card>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
