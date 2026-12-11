@@ -108,7 +108,7 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
                         <input type="checkbox" checked={sel.has(r.id)} onChange={() => toggle(r.id)} className="size-5 accent-[var(--accent)]" />
                       </label>
                     )}
-                    <button onClick={() => open(r.id)} className={clsx("flex-1 min-w-0 text-left py-3.5 pr-4 flex gap-3", readOnly && "pl-4")}>
+                    <button onClick={() => open(r.id)} className={clsx("row-link group flex-1 min-w-0 text-left py-3.5 pr-4 flex gap-3", readOnly && "pl-4")}>
                       <span className="mt-1.5"><KindDot kind={r.kind} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold leading-snug">{r.castName ? short(r.title) : r.title.replace(/^[^·]*·\s*/, "")}</span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition, Suspense } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { closePost, usePostId } from "./OpenPost";
 import * as Dialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { ArrowRight, Check, Lock, Paperclip, RotateCcw, TriangleAlert, X } from "lucide-react";
@@ -26,26 +26,20 @@ export function PostSheet(props: Props) {
 }
 
 function Sheet(props: Props) {
-  const router = useRouter();
-  const path = usePathname();
-  const params = useSearchParams();
-  const id = params.get("post");
+  const id = usePostId();
   const post = id ? props.posts.find((p) => p.id === id) : undefined;
-  const close = () => {
-    const next = new URLSearchParams(params.toString());
-    next.delete("post");
-    router.push(next.size ? `${path}?${next}` : path, { scroll: false });
-  };
+  const close = closePost;
   return (
     <Dialog.Root open={!!post} onOpenChange={(o) => !o && close()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/40 data-[state=open]:animate-[fade_.18s_ease-out]" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/40 data-[state=open]:animate-[fade_.18s_ease-out] data-[state=closed]:animate-[fadeout_.16s_ease-in_forwards]" />
         <Dialog.Content
           aria-describedby={undefined}
           className="fixed z-50 bg-bg outline-none flex flex-col
             inset-x-0 bottom-0 h-[93dvh] rounded-t-[28px]
-            md:inset-y-0 md:right-0 md:left-auto md:bottom-auto md:h-auto md:w-[540px] md:rounded-none md:rounded-l-[28px]
-            animate-[rise_.22s_cubic-bezier(.2,.8,.2,1)] md:animate-[slide_.22s_cubic-bezier(.2,.8,.2,1)]"
+            md:inset-y-0 md:right-0 md:left-auto md:bottom-0 md:h-auto md:w-[min(720px,92vw)] xl:w-[min(800px,70vw)] md:rounded-none md:rounded-l-[28px] overflow-hidden
+            data-[state=open]:animate-[rise_.24s_cubic-bezier(.2,.8,.2,1)] md:data-[state=open]:animate-[slide_.24s_cubic-bezier(.2,.8,.2,1)]
+            data-[state=closed]:animate-[riseout_.18s_ease-in_forwards] md:data-[state=closed]:animate-[slideout_.18s_ease-in_forwards]"
         >
           {post ? <Editor key={post.id} post={post} {...props} onClose={close} /> : <Dialog.Title className="sr-only">Post</Dialog.Title>}
         </Dialog.Content>
@@ -128,7 +122,7 @@ function Editor({ post, platforms, media, cast, cycles, readOnly }: Props & { po
 
   return (
     <>
-      <header className="px-5 pt-3 pb-3 border-b border-line">
+      <header className="shrink-0 border-b border-line px-5 pb-3 pt-3 md:px-8 md:pt-6">
         <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-line md:hidden" />
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
@@ -149,7 +143,7 @@ function Editor({ post, platforms, media, cast, cycles, readOnly }: Props & { po
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 pb-8 md:px-8 space-y-6">
         {msg && (
           <div role="status" className={clsx("rounded-xl px-4 py-3 text-sm", msg.tone === "ok" ? "bg-[#dcefdc] text-[#1e5b27]" : "bg-hot-soft text-hot")}>
             <p className="font-medium">{msg.text}</p>
@@ -246,7 +240,7 @@ function Editor({ post, platforms, media, cast, cycles, readOnly }: Props & { po
       </div>
 
       {!readOnly && (
-        <footer className="border-t border-line bg-bg px-5 py-3 safe-bottom flex items-center gap-2">
+        <footer className="shrink-0 border-t border-line bg-bg px-5 py-3 md:px-8 md:py-4 safe-bottom flex items-center gap-2">
           {back && <button disabled={pending} onClick={() => move(back.to)} className={btn.ghost}>{back.label}</button>}
           <button disabled={pending || !dirty} onClick={save} className={clsx(btn.ghost, "ml-auto")}>
             {dirty ? "Save" : <><Check size={16} /> Saved</>}

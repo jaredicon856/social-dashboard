@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Circle, CircleCheck } from "lucide-react";
+import { ChevronLeft, Circle, CircleCheck, ChevronRight } from "lucide-react";
 import { loadWorkspace } from "@/lib/data";
 import { diffDays } from "@/lib/scheduling";
 import { fmtDate, fmtTime, todayIso } from "@/lib/ui";
@@ -55,7 +55,7 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
             {posts.map((p) => {
               const task = p.item_kind === "task";
               return (
-                <OpenPost key={p.id} id={p.id} className="w-full text-left flex items-start gap-3 p-4">
+                <OpenPost key={p.id} id={p.id} className="row-link group w-full text-left flex items-start gap-3 p-4 md:px-5">
                   <span className="mt-0.5 shrink-0 text-accent">{done(p.status) ? <CircleCheck size={20} /> : <Circle size={20} className="text-line" />}</span>
                   <span className="min-w-0 flex-1">
                     <span className={task ? "block text-[15px] text-ink/80" : "block font-semibold leading-snug"}>{task ? p.title : p.title.replace(/\s*\(.*$/, "")}</span>
@@ -65,6 +65,7 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
                     </span>
                   </span>
                   {!task && <StatusBadge status={p.status} className="self-start" />}
+                  <ChevronRight size={18} className="shrink-0 self-center text-black/20 transition group-hover:translate-x-0.5 group-hover:text-accent" aria-hidden />
                 </OpenPost>
               );
             })}
