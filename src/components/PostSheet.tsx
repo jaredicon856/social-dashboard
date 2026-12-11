@@ -8,6 +8,7 @@ import { ArrowRight, Check, Lock, Paperclip, RotateCcw, TriangleAlert, X, Chevro
 import { attachMedia, resetPost, savePost, transition, signedUrl } from "@/lib/actions";
 import { STATUS_ORDER, findPlaceholders, type Status } from "@/lib/scheduling";
 import { createClient } from "@/lib/supabase/client";
+import { STATUS_STYLE } from "@/lib/ui";
 import { KIND_META, PLATFORM_LABEL, cycleKindsFrom, fmtDate, kindOfRows } from "@/lib/ui-client";
 import type { CastRow, CycleRow, MediaRow, PlatformRow, PostRow } from "@/lib/types";
 import { StatusBadge, btn, field } from "./ui";
@@ -137,14 +138,17 @@ function Editor({ post, platforms, media, cast, cycles, readOnly }: Props & { po
           <Dialog.Close className="grid size-10 place-items-center rounded-full hover:bg-black/5 shrink-0" aria-label="Close"><X size={20} /></Dialog.Close>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          {readOnly ? <StatusBadge status={post.status} /> : (
-            <label className="relative inline-flex items-center">
-              <span className="sr-only">Change status</span>
-              <select value={post.status} disabled={pending} onChange={(e) => move(e.target.value as Status)}
-                className="h-8 cursor-pointer appearance-none rounded-full border border-line bg-surface pl-3.5 pr-8 text-xs font-bold hover:border-accent/50 disabled:opacity-60">
-                {(isTask ? STATUS_ORDER.filter((x) => ["Idea", "In progress", "Done"].includes(x)) : STATUS_ORDER).map((x) => <option key={x} value={x}>{x}</option>)}
-              </select>
-              <ChevronDown size={14} className="pointer-events-none absolute right-2.5 text-muted" aria-hidden />
+          {readOnly ? <StatusBadge status={post.status} className="!px-4 !py-2 !text-sm" /> : (
+            <label className="flex items-center gap-2.5">
+              <span className="text-[11px] font-bold uppercase tracking-[.14em] text-muted">Status</span>
+              <span className="relative inline-flex items-center">
+                <select value={post.status} disabled={pending} onChange={(e) => move(e.target.value as Status)} aria-label="Change status"
+                  style={{ background: (STATUS_STYLE[post.status] ?? STATUS_STYLE.Idea).bg, color: (STATUS_STYLE[post.status] ?? STATUS_STYLE.Idea).fg }}
+                  className="h-11 min-w-44 cursor-pointer appearance-none rounded-full border-2 border-current pl-5 pr-11 text-[15px] font-extrabold shadow-sm transition hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60">
+                  {(isTask ? STATUS_ORDER.filter((x) => ["Idea", "In progress", "Done"].includes(x)) : STATUS_ORDER).map((x) => <option key={x} value={x} style={{ background: "#fff", color: "#14121f" }}>{x}</option>)}
+                </select>
+                <ChevronDown size={18} strokeWidth={3} className="pointer-events-none absolute right-4" style={{ color: (STATUS_STYLE[post.status] ?? STATUS_STYLE.Idea).fg }} aria-hidden />
+              </span>
             </label>
           )}
           {post.approved_by && <span className="text-xs text-muted">by {post.approved_by.split("@")[0]}</span>}
