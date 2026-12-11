@@ -77,9 +77,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
           <div className="mt-8 max-w-sm">
             <GoogleButton />
-            <div className="my-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-muted">
-              <span className="h-px flex-1 bg-line" />or use email<span className="h-px flex-1 bg-line" />
-            </div>
             <EmailForm />
             {error && (
               <p role="alert" className="mt-4 rounded-xl bg-hot-soft px-4 py-3 text-sm text-hot">
