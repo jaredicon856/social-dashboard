@@ -4,7 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import type { LucideIcon } from "lucide-react";
-import { CalendarDays, ChartNoAxesGantt, Ellipsis, FileStack, House, Layers, ListChecks, LogOut, Settings, Users } from "lucide-react";
+import { CalendarDays, ChartNoAxesGantt, CircleHelp, Ellipsis, FileStack, House, Layers, ListChecks, LogOut, Settings, Users } from "lucide-react";
 import { signOut } from "@/lib/actions";
 import { Logo } from "./Logo";
 
@@ -17,8 +17,9 @@ const ITEMS = [
   { href: "/timeline", label: "Timeline", icon: ChartNoAxesGantt },
   { href: "/templates", label: "Templates", icon: FileStack },
   { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/help", label: "Help", icon: CircleHelp },
 ];
-const MORE_PATHS = ["/more", "/settings", "/timeline", "/seasons", "/templates"];
+const MORE_PATHS = ["/more", "/help", "/settings", "/timeline", "/seasons", "/templates"];
 const MOBILE = [...ITEMS.slice(0, 4), { href: "/more", label: "More", icon: Ellipsis }];
 
 const active = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
@@ -54,9 +55,9 @@ export function SideNav({ pending, email }: { pending: number; email: string }) 
   const path = usePathname();
   return (
     <aside className="hidden md:flex fixed inset-y-0 left-0 w-64 flex-col border-r border-line bg-bg px-4 py-6">
-      <div className="mb-8 px-3 pt-1">
+      <div className="mb-8 ml-3 flex w-fit flex-col items-center pt-1">
         <Logo height={68} badge={false} />
-        <p className="mt-1.5 text-[10px] font-bold uppercase tracking-[.2em] text-muted">Social planner</p>
+        <p className="mt-1.5 text-[11px] font-extrabold uppercase tracking-[.22em] text-ink">Social planner</p>
       </div>
       <nav className="flex flex-col gap-1" aria-label="Main">
         {ITEMS.map(({ href, label, icon }) => (

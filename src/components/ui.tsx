@@ -1,3 +1,4 @@
+import { HelpButton } from "./HelpButton";
 import clsx from "clsx";
 import { KIND_META, PLATFORM_LABEL, STATUS_STYLE, type Kind } from "@/lib/ui";
 
@@ -45,11 +46,11 @@ export function SectionTitle({ children, aside, hint }: { children: React.ReactN
   );
 }
 
-export function PageHeader({ title, sub, actions }: { title: string; sub?: string; actions?: React.ReactNode }) {
+export function PageHeader({ title, sub, actions, help }: { title: string; sub?: string; actions?: React.ReactNode; help?: string }) {
   return (
     <header className="flex items-start justify-between gap-4 mb-5 md:mb-7">
       <div className="min-w-0">
-        <h1 className="display text-[28px] md:text-[34px] leading-tight font-semibold">{title}</h1>
+        <h1 className="display flex items-center gap-2.5 text-[28px] md:text-[34px] leading-tight font-semibold">{title}{help && <HelpButton k={help} />}</h1>
         {sub && <p className="text-muted text-sm mt-1">{sub}</p>}
       </div>
       {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}

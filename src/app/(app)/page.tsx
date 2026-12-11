@@ -3,6 +3,7 @@ import { AlertCircle, ArrowRight, Clock } from "lucide-react";
 import { loadWorkspace } from "@/lib/data";
 import { diffDays, feedMix, problems, addDays } from "@/lib/scheduling";
 import { cycleKinds, fmtDate, fmtTime, kindOf, todayIso, weekRange } from "@/lib/ui";
+import { StartHere, type GuideStep } from "@/components/StartHere";
 import { OpenPost } from "@/components/OpenPost";
 import { WeekApprove } from "@/components/WeekApprove";
 import { Card, Empty, KindDot, Platforms, SectionTitle, StatusBadge } from "@/components/ui";
@@ -40,6 +41,15 @@ export default async function Home() {
   const days = upcoming ? diffDays(upcoming.episode_date!, today) : 0;
   const nextUp = upcoming ? upPosts.find((p) => p.scheduled_date >= today) : undefined;
 
+  const doneStatus = ["Approved", "Scheduled", "Live", "Done"];
+  const guide: GuideStep[] = [
+    { id: "cast", title: "Add a cast member", body: "Enter their name and episode date. The app builds their whole plan.", href: "/cast", cta: "Go to Cast", done: w.cast.length > 1 || w.cast.some((c) => c.episode_date_confirmed) },
+    { id: "caption", title: "Write a caption", body: "Open any post, write the caption and attach the media.", href: "/posts", cta: "Open Posts", done: w.platforms.some((p) => !!p.caption) },
+    { id: "ready", title: "Mark a post ready", body: "Set its status to Ready for approval so the team can review it.", href: "/posts", cta: "Open Posts", done: real.some((p) => p.status !== "Idea" && p.status !== "In progress") },
+    { id: "approve", title: "Approve a post", body: "Approve one post, or the whole week from the Needs approval card.", href: "/posts", cta: "See what is waiting", done: real.some((p) => doneStatus.includes(p.status)) },
+    { id: "live", title: "Publish it, then mark it Live", body: "Post on the platform yourself at the scheduled time, then mark it Live here.", href: "/calendar", cta: "Open Calendar", done: real.some((p) => ["Live", "Done"].includes(p.status)) },
+  ];
+
   const dayStrip = Array.from({ length: 7 }, (_, i) => addDays(week.from, i));
 
   return (
@@ -48,6 +58,8 @@ export default async function Home() {
         <p className="text-sm font-semibold text-muted">{fmtDate(today, { weekday: "long", month: "long", day: "numeric" })}</p>
         <h1 className="display text-[32px] md:text-[40px] leading-tight font-semibold">{greeting()}.</h1>
       </header>
+
+      <StartHere steps={guide} />
 
       {upcoming ? (
         <Card className="overflow-hidden brand-grad text-white border-0">

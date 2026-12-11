@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { ChartNoAxesGantt, ChevronRight, FileStack, Layers, LogOut, Settings } from "lucide-react";
+import { ChartNoAxesGantt, ChevronRight, CircleHelp, FileStack, Layers, LogOut, Settings } from "lucide-react";
 import { signOut } from "@/lib/actions";
 import { PageHeader } from "@/components/ui";
 
 export const metadata = { title: "More" };
 
 const LINKS = [
+  { href: "/help", label: "Help", sub: "How to use this, step by step", icon: CircleHelp },
   { href: "/seasons", label: "Seasons", sub: "Cohorts, start dates and reveal schedules", icon: Layers },
   { href: "/timeline", label: "Timeline", sub: "Every cycle on one horizontal view", icon: ChartNoAxesGantt },
   { href: "/templates", label: "Templates", sub: "The steps behind every plan", icon: FileStack },

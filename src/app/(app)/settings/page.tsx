@@ -9,7 +9,7 @@ export default async function SettingsPage() {
   const w = await loadWorkspace();
   return (
     <>
-      <PageHeader title="Settings" sub="Team access, the feed mix and default times." />
+      <PageHeader help="settings" title="Settings" sub="Team access, the feed mix and default times." />
       <SettingsPanels settings={w.settings} allowed={w.allowed} me={w.user.email} readOnly={w.readOnly} />
       <PasswordPanel readOnly={w.readOnly} />
     </>

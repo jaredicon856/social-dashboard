@@ -16,7 +16,7 @@ export default async function TemplatesPage() {
   const w = await loadWorkspace();
   return (
     <>
-      <PageHeader title="Templates" sub="The rules behind every plan. Make your own, copy one, or edit the steps. Plans you already made don't change." actions={<NewTemplate templates={w.templates} readOnly={w.readOnly} />} />
+      <PageHeader help="templates" title="Templates" sub="The rules behind every plan. Make your own, copy one, or edit the steps. Plans you already made don't change." actions={<NewTemplate templates={w.templates} readOnly={w.readOnly} />} />
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {w.templates.map((t) => {
           const steps = w.steps.filter((s) => s.template_id === t.id);

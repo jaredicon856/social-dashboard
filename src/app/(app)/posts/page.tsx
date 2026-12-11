@@ -17,7 +17,7 @@ export default async function PostsPage({ searchParams }: { searchParams: Promis
   }));
   return (
     <>
-      <PageHeader title="Posts" sub="Every post in order. Select several to approve a batch." />
+      <PageHeader help="posts" title="Posts" sub="Every post in order. Select several to approve a batch." />
       <PostsList rows={rows} cast={w.cast.map((c) => ({ id: c.id, name: c.name }))} today={todayIso()} readOnly={w.readOnly} initial={sp} />
     </>
   );

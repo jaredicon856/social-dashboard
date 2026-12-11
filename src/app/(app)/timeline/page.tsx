@@ -58,6 +58,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader
+        help="timeline"
         title="Timeline"
         sub="Every plan on one line, so nothing piles up on the same day."
         actions={

@@ -14,7 +14,7 @@ export default async function SeasonsPage() {
   const today = todayIso();
   return (
     <>
-      <PageHeader title="Seasons" sub="Each cohort has a start date, its cast, and a reveal schedule counted back from that date." actions={<AddSeason readOnly={w.readOnly} />} />
+      <PageHeader help="seasons" title="Seasons" sub="Each cohort has a start date, its cast, and a reveal schedule counted back from that date." actions={<AddSeason readOnly={w.readOnly} />} />
       <div className="space-y-9">
         {w.seasons.map((s) => {
           const cohorts = w.cohorts.filter((c) => c.season_id === s.id);

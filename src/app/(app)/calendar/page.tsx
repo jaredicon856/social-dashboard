@@ -14,7 +14,7 @@ export default async function CalendarPage() {
   }));
   return (
     <>
-      <PageHeader title="Calendar" sub="Everything scheduled across the account. Drag a card on desktop to move it." />
+      <PageHeader help="calendar" title="Calendar" sub="Everything scheduled across the account. Drag a card on desktop to move it." />
       <CalendarView posts={posts} cast={w.cast.map((c) => ({ id: c.id, name: c.name }))} today={todayIso()} readOnly={w.readOnly} />
     </>
   );
