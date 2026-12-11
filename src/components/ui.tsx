@@ -33,11 +33,14 @@ export function Card({ className, children }: { className?: string; children: Re
   );
 }
 
-export function SectionTitle({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
+export function SectionTitle({ children, aside, hint }: { children: React.ReactNode; aside?: React.ReactNode; hint?: string }) {
   return (
-    <div className="flex items-end justify-between gap-3 mb-3">
-      <h2 className="display text-xl font-semibold">{children}</h2>
-      {aside}
+    <div className="mb-3">
+      <div className="flex items-end justify-between gap-3">
+        <h2 className="display text-xl font-semibold">{children}</h2>
+        {aside}
+      </div>
+      {hint && <p className="mt-0.5 text-[13px] text-muted">{hint}</p>}
     </div>
   );
 }

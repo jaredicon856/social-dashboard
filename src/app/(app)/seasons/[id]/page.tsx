@@ -5,6 +5,7 @@ import { loadWorkspace } from "@/lib/data";
 import { diffDays } from "@/lib/scheduling";
 import { fmtDate, fmtTime, todayIso } from "@/lib/ui";
 import { CohortControls } from "@/components/SeasonTools";
+import { ManageItem } from "@/components/ManageItem";
 import { OpenPost } from "@/components/OpenPost";
 import { Card, Empty, Platforms, StatusBadge } from "@/components/ui";
 
@@ -22,7 +23,10 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="space-y-6">
-      <Link href="/seasons" className="inline-flex items-center gap-1 text-sm font-semibold text-muted"><ChevronLeft size={16} /> Seasons</Link>
+      <div className="flex items-center justify-between">
+        <Link href="/seasons" className="inline-flex items-center gap-1 text-sm font-semibold text-muted"><ChevronLeft size={16} /> Seasons</Link>
+        <ManageItem target="cohort" id={c.id} name={c.name} readOnly={w.readOnly} backTo="/seasons" />
+      </div>
       <Card className="brand-grad text-white border-0 p-5 md:p-7">
         <p className="text-[11px] font-bold uppercase tracking-[.14em] text-white/70">{season?.name}</p>
         <h1 className="display text-[34px] md:text-[44px] font-semibold leading-tight">{c.name}</h1>

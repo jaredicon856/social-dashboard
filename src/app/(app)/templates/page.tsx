@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarRange, ChevronRight, Repeat, Users } from "lucide-react";
 import { loadWorkspace } from "@/lib/data";
+import { NewTemplate } from "@/components/ManageItem";
 import { PageHeader } from "@/components/ui";
 
 export const metadata = { title: "Templates" };
@@ -15,8 +16,8 @@ export default async function TemplatesPage() {
   const w = await loadWorkspace();
   return (
     <>
-      <PageHeader title="Templates" sub="The rules behind every plan. Edit one and new plans pick it up. Plans you already made don't change." />
-      <ul className="grid gap-3 md:grid-cols-3">
+      <PageHeader title="Templates" sub="The rules behind every plan. Make your own, copy one, or edit the steps. Plans you already made don't change." actions={<NewTemplate templates={w.templates} readOnly={w.readOnly} />} />
+      <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {w.templates.map((t) => {
           const steps = w.steps.filter((s) => s.template_id === t.id);
           const posts = steps.filter((s) => s.item_kind === "post").length;
@@ -26,7 +27,7 @@ export default async function TemplatesPage() {
             <li key={t.id}>
               <Link href={`/templates/${t.id}`} className="group block h-full rounded-[var(--radius)] border border-line bg-surface p-5 hover:border-accent/40 active:scale-[.995] transition">
                 <span className="grid size-11 place-items-center rounded-2xl bg-accent-soft text-accent"><Icon size={22} /></span>
-                <h2 className="display text-2xl font-semibold mt-4">{t.name}</h2>
+                <h2 className="display text-2xl font-semibold mt-4">{t.name}{t.active === false && <span className="ml-2 align-middle rounded-full bg-black/5 px-2 py-0.5 font-sans text-[11px] font-bold uppercase tracking-wider text-muted">Archived</span>}</h2>
                 <p className="text-sm text-muted mt-1 leading-relaxed">{META[t.kind].blurb}</p>
                 <p className="mt-4 text-sm font-semibold">{steps.length} steps <span className="font-normal text-muted">· {posts} posts, {steps.length - posts} tasks</span></p>
                 <p className="mt-1 flex items-center text-xs text-muted">Used by {used} {used === 1 ? "plan" : "plans"}<ChevronRight size={16} className="ml-auto text-accent group-hover:translate-x-0.5 transition" /></p>

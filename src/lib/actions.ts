@@ -175,11 +175,13 @@ export async function createPost(input: {
 
 /* ---------- cast members ---------- */
 
-export async function createCast(input: { name: string; business?: string; episodeDate: string; seasonId?: string | null; cohortId?: string | null; includeOptional?: boolean }): Promise<Result> {
+export async function createCast(input: { name: string; business?: string; episodeDate: string; seasonId?: string | null; cohortId?: string | null; templateId?: string | null; includeOptional?: boolean }): Promise<Result> {
   return (await guard(async () => {
     const sb = await db();
     if (!input.name.trim() || !input.episodeDate) return fail("Name and episode date are required.");
-    const { data: tpl } = await sb.from("social_templates").select("id").eq("kind", "speaker_cycle").eq("active", true).limit(1).single();
+    const { data: tpl } = input.templateId
+      ? await sb.from("social_templates").select("id").eq("id", input.templateId).eq("kind", "speaker_cycle").single()
+      : await sb.from("social_templates").select("id").eq("kind", "speaker_cycle").eq("active", true).order("updated_at").limit(1).single();
     if (!tpl) return fail("No Speaker Cycle template found.");
     const { data: steps } = await sb.from("social_template_steps").select("*").eq("template_id", tpl.id);
     const { data: season } = input.seasonId ? await sb.from("social_seasons").select("number").eq("id", input.seasonId).single() : { data: null };
@@ -426,5 +428,120 @@ export async function updatePassword(password: string): Promise<Result> {
     const sb = await db();
     const { error } = await sb.auth.updateUser({ password });
     return error ? fail(error.message) : { ok: true as const };
+  })) as Result;
+}
+
+
+/* ---------- manage seasons, cohorts and templates ---------- */
+
+const named = (v: string) => v.trim();
+
+export async function renameSeason(id: string, name: string): Promise<Result> {
+  return (await guard(async () => {
+    if (!named(name)) return fail("Name the season.");
+    const { error } = await (await db()).from("social_seasons").update({ name: named(name) }).eq("id", id);
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+export async function deleteSeason(id: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { count } = await sb.from("social_cast_members").select("id", { count: "exact", head: true }).eq("season_id", id);
+    if (count) return fail(`${count} cast ${count === 1 ? "member belongs" : "members belong"} to this season. Move or remove them first.`);
+    const { error } = await sb.from("social_seasons").delete().eq("id", id);
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+export async function renameCohort(id: string, name: string): Promise<Result> {
+  return (await guard(async () => {
+    if (!named(name)) return fail("Name the cohort.");
+    const { error } = await (await db()).from("social_cohorts").update({ name: named(name) }).eq("id", id);
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+export async function deleteCohort(id: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { count } = await sb.from("social_cast_members").select("id", { count: "exact", head: true }).eq("cohort_id", id);
+    if (count) return fail(`${count} cast ${count === 1 ? "member is" : "members are"} in this cohort. Move or remove them first.`);
+    const { error } = await sb.from("social_cohorts").delete().eq("id", id);
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+export async function createTemplate(input: { name: string; kind: "speaker_cycle" | "organic_week" | "cohort_reveal"; copyFromId?: string | null }): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    if (!named(input.name)) return fail("Name the template.");
+    let config: Record<string, unknown> = {};
+    let steps: Record<string, unknown>[] = [];
+    if (input.copyFromId) {
+      const [{ data: src }, { data: srcSteps }] = await Promise.all([
+        sb.from("social_templates").select("kind,config").eq("id", input.copyFromId).single(),
+        sb.from("social_template_steps").select("*").eq("template_id", input.copyFromId),
+      ]);
+      if (!src || src.kind !== input.kind) return fail("Pick a template of the same type to copy.");
+      config = src.config ?? {};
+      steps = (srcSteps ?? []).map((r) => { const { id: _id, template_id: _t, ...rest } = r as Record<string, unknown>; void _id; void _t; return rest; });
+    }
+    const { data: tpl, error } = await sb.from("social_templates").insert({ name: named(input.name), kind: input.kind, config, active: true }).select("id").single();
+    if (error) return fail(error.message);
+    if (steps.length) {
+      const { error: e2 } = await sb.from("social_template_steps").insert(steps.map((r) => ({ ...r, template_id: tpl.id })));
+      if (e2) { await sb.from("social_templates").delete().eq("id", tpl.id); return fail(e2.message); }
+    }
+    refresh();
+    return { ok: true, id: tpl.id } as Result;
+  })) as Result;
+}
+
+export async function renameTemplate(id: string, name: string): Promise<Result> {
+  return (await guard(async () => {
+    if (!named(name)) return fail("Name the template.");
+    const { error } = await (await db()).from("social_templates").update({ name: named(name), updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+/** Archived templates stay on old plans but disappear from the pickers. */
+export async function setTemplateActive(id: string, active: boolean): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { data: t } = await sb.from("social_templates").select("kind").eq("id", id).single();
+    if (!t) return fail("Template not found.");
+    if (active && t.kind === "cohort_reveal") await sb.from("social_templates").update({ active: false }).eq("kind", "cohort_reveal").neq("id", id);
+    if (!active) {
+      const { count } = await sb.from("social_templates").select("id", { count: "exact", head: true }).eq("kind", t.kind).eq("active", true).neq("id", id);
+      if (!count) return fail("Keep at least one active template of each type.");
+    }
+    const { error } = await sb.from("social_templates").update({ active, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+export async function deleteTemplate(id: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { count } = await sb.from("social_cycles").select("id", { count: "exact", head: true }).eq("template_id", id);
+    if (count) return fail(`${count} ${count === 1 ? "plan uses" : "plans use"} this template, so it can't be deleted. Archive it instead.`);
+    const { error } = await sb.from("social_templates").delete().eq("id", id);
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true } as Result;
   })) as Result;
 }

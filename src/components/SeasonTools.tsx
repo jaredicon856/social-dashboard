@@ -7,7 +7,7 @@ import { CalendarClock, Plus, X } from "lucide-react";
 import { addCohort, addSeason, rebuildReveals, updateSetting } from "@/lib/actions";
 import { btn, field } from "./ui";
 
-function Modal({ title, trigger, children, open, setOpen }: { title: string; trigger: React.ReactNode; children: React.ReactNode; open: boolean; setOpen: (o: boolean) => void }) {
+export function Modal({ title, trigger, children, open, setOpen }: { title: string; trigger: React.ReactNode; children: React.ReactNode; open: boolean; setOpen: (o: boolean) => void }) {
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>

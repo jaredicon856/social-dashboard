@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChartNoAxesGantt, ChevronRight, FileStack, Layers, Settings } from "lucide-react";
+import { ChartNoAxesGantt, ChevronRight, FileStack, Layers, LogOut, Settings } from "lucide-react";
+import { signOut } from "@/lib/actions";
 import { PageHeader } from "@/components/ui";
 
 export const metadata = { title: "More" };
@@ -26,6 +27,11 @@ export default function MorePage() {
           </li>
         ))}
       </ul>
+      <form action={signOut} className="mt-6">
+        <button className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-line bg-surface font-bold text-hot active:scale-[.99]">
+          <LogOut size={18} /> Sign out
+        </button>
+      </form>
     </>
   );
 }

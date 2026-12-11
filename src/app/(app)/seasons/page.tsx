@@ -4,6 +4,7 @@ import { loadWorkspace } from "@/lib/data";
 import { diffDays } from "@/lib/scheduling";
 import { fmtDate, todayIso } from "@/lib/ui";
 import { AddCohort, AddSeason } from "@/components/SeasonTools";
+import { ManageItem } from "@/components/ManageItem";
 import { Empty, PageHeader } from "@/components/ui";
 
 export const metadata = { title: "Seasons" };
@@ -21,10 +22,10 @@ export default async function SeasonsPage() {
             <section key={s.id}>
               <div className="flex items-center justify-between mb-3">
                 <h2 className="display text-2xl font-semibold">{s.name}</h2>
-                <AddCohort seasonId={s.id} seasonName={s.name} readOnly={w.readOnly} />
+                <span className="flex gap-2"><ManageItem target="season" id={s.id} name={s.name} readOnly={w.readOnly} backTo="/seasons" /><AddCohort seasonId={s.id} seasonName={s.name} readOnly={w.readOnly} /></span>
               </div>
               {cohorts.length === 0 ? <Empty title="No cohorts yet">Add one to start planning its reveals.</Empty> : (
-                <ul className="grid gap-3 md:grid-cols-2">
+                <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {cohorts.map((c) => {
                     const members = w.cast.filter((m) => m.cohort_id === c.id).length;
                     const reveals = w.posts.filter((p) => p.cohort_id === c.id && p.item_kind === "post").length;

@@ -53,13 +53,14 @@ export default async function Home() {
         <Card className="overflow-hidden brand-grad text-white border-0">
           <div className="p-5 md:p-7 grid gap-5 md:grid-cols-[1fr_auto] items-end">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[.14em] text-white/70">Next episode</p>
+              <p className="text-[11px] font-bold uppercase tracking-[.14em] text-white/70">Next episode on the calendar</p>
               <h2 className="display text-[30px] md:text-[38px] font-semibold leading-tight mt-1">{upcoming.name}</h2>
               <p className="mt-1 text-white/80 text-[15px]">
                 {fmtDate(upcoming.episode_date!, { weekday: "long", month: "long", day: "numeric" })}
-                {!upcoming.episode_date_confirmed && <span className="ml-2 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold">date not confirmed</span>}
+                {!upcoming.episode_date_confirmed && <span className="ml-2 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold">Date not confirmed yet</span>}
               </p>
-              <div className="mt-5 h-2 rounded-full bg-white/20 overflow-hidden" aria-label={`${upDone} of ${upPosts.length} posts live`}>
+              <p className="mt-3 max-w-xl text-[13px] text-white/70">Every post for this spotlight is scheduled from the episode date. Move the date and the plan moves with it.</p>
+              <div className="mt-4 h-2 rounded-full bg-white/20 overflow-hidden" aria-label={`${upDone} of ${upPosts.length} posts live`}>
                 <div className="h-full rounded-full bg-sun" style={{ width: `${upPosts.length ? (upDone / upPosts.length) * 100 : 0}%` }} />
               </div>
               <p className="mt-2 text-sm text-white/80">{upDone} of {upPosts.length} posts live{nextUp ? ` · next: ${nextUp.title.split("·").pop()?.replace(/\s*\(.*$/, "").trim()}, ${fmtDate(nextUp.scheduled_date)}` : ""}</p>
@@ -77,7 +78,7 @@ export default async function Home() {
       <div className="grid gap-7 lg:grid-cols-[1.25fr_1fr]">
         <div className="space-y-7">
           <section>
-            <SectionTitle aside={<Link href="/calendar" className="text-sm font-semibold text-accent">Calendar</Link>}>Today</SectionTitle>
+            <SectionTitle aside={<Link href="/calendar" className="text-sm font-semibold text-accent">Calendar</Link>} hint="Posts and tasks due today. Tap a day to open the calendar.">Today</SectionTitle>
             <div className="mb-3 flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1" aria-label="This week">
               {dayStrip.map((d) => {
                 const n = w.posts.filter((p) => p.scheduled_date === d && p.item_kind === "post").length;
@@ -114,7 +115,7 @@ export default async function Home() {
           </section>
 
           <section>
-            <SectionTitle aside={<span className="text-sm text-muted">{waiting.length} waiting</span>}>Needs approval</SectionTitle>
+            <SectionTitle aside={<span className="text-sm text-muted">{waiting.length} waiting</span>} hint="Posts marked ready by the team. Review them, then approve.">Needs approval</SectionTitle>
             {waiting.length === 0 ? (
               <Empty title="Nothing waiting">Posts show up here once someone submits them.</Empty>
             ) : (
@@ -141,7 +142,7 @@ export default async function Home() {
 
         <div className="space-y-7">
           <section>
-            <SectionTitle aside={pdue.length + pother.length > 0 ? <span className="text-sm font-semibold text-hot">{pdue.length + pother.length}</span> : null}>Problems</SectionTitle>
+            <SectionTitle aside={pdue.length + pother.length > 0 ? <span className="text-sm font-semibold text-hot">{pdue.length + pother.length}</span> : null} hint="Late approvals, missing posts and empty days in the next 7 days.">Needs attention</SectionTitle>
             {pdue.length + pother.length === 0 ? (
               <Empty title="All clear">No late approvals, missing media or empty days this week.</Empty>
             ) : (
@@ -164,7 +165,7 @@ export default async function Home() {
           </section>
 
           <section>
-            <SectionTitle aside={<span className="text-sm text-muted">{fmtDate(`${month}-01`, { month: "long" })}</span>}>Feed mix</SectionTitle>
+            <SectionTitle aside={<span className="text-sm text-muted">{fmtDate(`${month}-01`, { month: "long" })}</span>} hint="How this month's feed posts split by type, compared with your goals.">Feed mix</SectionTitle>
             <Card className="p-5 space-y-4">
               {mix.total === 0 ? <p className="text-sm text-muted">No feed posts this month.</p> : mix.rows.map((r) => (
                 <div key={r.mix}>

@@ -17,7 +17,7 @@ export default async function CastPage() {
   }));
   return (
     <>
-      <PageHeader title="Cast" sub="Each person has their own six-week plan, counted from their episode date." actions={<AddCast seasons={w.seasons} cohorts={w.cohorts} readOnly={w.readOnly} />} />
+      <PageHeader title="Cast" sub="Each person has their own six-week plan, counted from their episode date." actions={<AddCast seasons={w.seasons} cohorts={w.cohorts} templates={w.templates.filter((t) => t.kind === "speaker_cycle" && t.active !== false)} readOnly={w.readOnly} />} />
       <div className="space-y-9">
         {groups.map(({ season, cohorts, loose }) => (
           <section key={season.id}>

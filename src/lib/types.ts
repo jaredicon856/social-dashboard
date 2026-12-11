@@ -85,7 +85,7 @@ export interface StepRow {
   sop_ref: string | null; notes: string | null; optional: boolean; repeat_per_member: boolean;
   calendar_label: string | null;
 }
-export interface TemplateRow { id: string; kind: "speaker_cycle" | "organic_week" | "cohort_reveal"; name: string; config: Record<string, unknown> }
+export interface TemplateRow { id: string; kind: "speaker_cycle" | "organic_week" | "cohort_reveal"; name: string; config: Record<string, unknown>; active?: boolean }
 export interface AllowedEmailRow { email: string; display_name: string | null; active: boolean }
 
 export interface Settings {

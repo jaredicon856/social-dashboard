@@ -8,12 +8,12 @@ import { Plus, X } from "lucide-react";
 import { createCast } from "@/lib/actions";
 import { btn, field } from "./ui";
 
-export function AddCast({ seasons, cohorts = [], readOnly }: { seasons: { id: string; name: string }[]; cohorts?: { id: string; name: string; season_id: string }[]; readOnly: boolean }) {
+export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { seasons: { id: string; name: string }[]; templates?: { id: string; name: string }[]; cohorts?: { id: string; name: string; season_id: string }[]; readOnly: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
-  const [f, setF] = useState({ name: "", business: "", date: "", season: seasons[0]?.id ?? "", cohort: "", upsell: false });
+  const [f, setF] = useState({ name: "", business: "", date: "", season: seasons[0]?.id ?? "", cohort: "", template: "", upsell: false });
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger className={btn.primary}><Plus size={17} /> Add cast member</Dialog.Trigger>
@@ -28,7 +28,7 @@ export function AddCast({ seasons, cohorts = [], readOnly }: { seasons: { id: st
           <form className="space-y-4" onSubmit={(e) => {
             e.preventDefault();
             start(async () => {
-              const r = await createCast({ name: f.name, business: f.business, episodeDate: f.date, seasonId: f.season || null, cohortId: f.cohort || null, includeOptional: f.upsell });
+              const r = await createCast({ name: f.name, business: f.business, episodeDate: f.date, seasonId: f.season || null, cohortId: f.cohort || null, templateId: f.template || null, includeOptional: f.upsell });
               if (!r.ok) return setErr(r.error ?? "Couldn't add them.");
               setOpen(false);
               router.push(`/cast/${r.id}`);
@@ -46,6 +46,13 @@ export function AddCast({ seasons, cohorts = [], readOnly }: { seasons: { id: st
                 <select value={f.cohort} onChange={(e) => setF({ ...f, cohort: e.target.value })} className={field}>
                   <option value="">Not assigned yet</option>
                   {cohorts.filter((c) => c.season_id === f.season).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select></label>
+            )}
+            {templates.length > 1 && (
+              <label className="block"><span className="label">Plan template</span>
+                <select value={f.template} onChange={(e) => setF({ ...f, template: e.target.value })} className={field}>
+                  <option value="">Default ({templates[0].name})</option>
+                  {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select></label>
             )}
             <label className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
