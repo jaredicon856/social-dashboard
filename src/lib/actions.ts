@@ -418,3 +418,13 @@ export async function rebuildReveals(cohortId: string, startDate?: string): Prom
     return { ok: true, warnings: planned.warnings } as Result & { warnings?: string[] };
   })) as Result & { warnings?: string[] };
 }
+
+/** Lets a signed-in team member set or change their own password (for email sign-in). */
+export async function updatePassword(password: string): Promise<Result> {
+  return (await guard(async () => {
+    if (password.length < 10) return fail("Use at least 10 characters.");
+    const sb = await db();
+    const { error } = await sb.auth.updateUser({ password });
+    return error ? fail(error.message) : { ok: true as const };
+  })) as Result;
+}

@@ -1,6 +1,7 @@
 import { CalendarDays, CheckCheck, Layers } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { GoogleButton } from "./GoogleButton";
+import { EmailForm } from "./EmailForm";
 
 export const metadata = { title: "Sign in" };
 
@@ -40,7 +41,7 @@ function Preview() {
           <span className="grid size-10 place-items-center rounded-xl bg-white/12"><CheckCheck size={20} /></span>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-bold">Approve this week</p>
-            <p className="text-xs text-white/65">Glenn&apos;s episode drop and 2 more</p>
+            <p className="text-xs text-white/65">Episode drop and 2 more</p>
           </div>
           <span className="rounded-full bg-white px-3.5 py-1.5 text-xs font-extrabold text-ink">Approve</span>
         </div>
@@ -76,12 +77,16 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
           <div className="mt-8 max-w-sm">
             <GoogleButton />
+            <div className="my-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-muted">
+              <span className="h-px flex-1 bg-line" />or use email<span className="h-px flex-1 bg-line" />
+            </div>
+            <EmailForm />
             {error && (
               <p role="alert" className="mt-4 rounded-xl bg-hot-soft px-4 py-3 text-sm text-hot">
                 Sign-in didn&apos;t finish. Try again, or ask Jared to check your email is on the team list.
               </p>
             )}
-            <p className="mt-4 text-xs text-muted">Team only. Your Google email must be on the approved list.</p>
+            <p className="mt-4 text-xs text-muted">Team only. Your email must be on the approved list.</p>
           </div>
 
           <ul className="mt-10 grid max-w-md gap-3 text-[14px] font-semibold">
