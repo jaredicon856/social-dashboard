@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { FIXTURES } from "./fixtures-flag";
 import { createClient } from "./supabase/server";
 import {
-  applyStoryRule, canTransition, generateCastCycle, moveByHand, onEdit, preSubmitCheck, resetToTemplate,
+  applyStoryRule, canTransition, generateCastCycle, generateCohortReveals, moveByHand, onEdit, preSubmitCheck, resetToTemplate,
   rescheduleCycle, type EditedField, type Platform, type Status,
 } from "./scheduling";
 import { toEngineStep, timeFor } from "./seed/build";
@@ -175,7 +175,7 @@ export async function createPost(input: {
 
 /* ---------- cast members ---------- */
 
-export async function createCast(input: { name: string; business?: string; episodeDate: string; seasonId?: string | null; includeOptional?: boolean }): Promise<Result> {
+export async function createCast(input: { name: string; business?: string; episodeDate: string; seasonId?: string | null; cohortId?: string | null; includeOptional?: boolean }): Promise<Result> {
   return (await guard(async () => {
     const sb = await db();
     if (!input.name.trim() || !input.episodeDate) return fail("Name and episode date are required.");
@@ -184,7 +184,7 @@ export async function createCast(input: { name: string; business?: string; episo
     const { data: steps } = await sb.from("social_template_steps").select("*").eq("template_id", tpl.id);
     const { data: season } = input.seasonId ? await sb.from("social_seasons").select("number").eq("id", input.seasonId).single() : { data: null };
     const { data: cast, error } = await sb.from("social_cast_members").insert({
-      name: input.name.trim(), business: input.business?.trim() || null, season_id: input.seasonId || null, episode_date: input.episodeDate,
+      name: input.name.trim(), business: input.business?.trim() || null, season_id: input.seasonId || null, cohort_id: input.cohortId || null, episode_date: input.episodeDate,
     }).select("id").single();
     if (error) return fail(error.message);
     const { data: cycle } = await sb.from("social_cycles").insert({ kind: "cast", template_id: tpl.id, cast_member_id: cast.id, anchor_date: input.episodeDate }).select("id").single();
@@ -282,4 +282,139 @@ export async function setEmailActive(email: string, active: boolean): Promise<Re
     refresh();
     return { ok: true } as Result;
   })) as Result;
+}
+
+/* ---------- templates ---------- */
+
+export interface StepInput {
+  id?: string; template_id: string; step: string; item_kind: "post" | "task"; offset_days: number | null; weekday: number | null;
+  phase: string | null; post_type: string | null; mix: string | null; goal: string | null; placement: string | null; platforms: string[];
+  owner_text: string | null; hook: string | null; cta: string | null; source_footage: string | null; sop_ref: string | null; notes: string | null;
+  optional: boolean; repeat_per_member: boolean; calendar_label: string | null;
+}
+
+/** Editing a template changes future cycles only. Existing posts keep their copy. */
+export async function saveStep(input: StepInput): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    if (!input.step.trim()) return fail("Describe the step.");
+    const { id, ...row } = input;
+    if (row.item_kind === "post" && !row.mix) return fail("Pick a mix for a post.");
+    if (id) {
+      const { error } = await sb.from("social_template_steps").update(row).eq("id", id);
+      if (error) return fail(error.message);
+    } else {
+      const { data: last } = await sb.from("social_template_steps").select("position").eq("template_id", row.template_id).order("position", { ascending: false }).limit(1);
+      const { error } = await sb.from("social_template_steps").insert({ ...row, position: (last?.[0]?.position ?? 0) + 1 });
+      if (error) return fail(error.message);
+    }
+    await sb.from("social_templates").update({ updated_at: new Date().toISOString() }).eq("id", row.template_id);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+export async function deleteStep(id: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { error } = await sb.from("social_template_steps").delete().eq("id", id);
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+export async function updateTemplateConfig(id: string, config: Record<string, unknown>): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { error } = await sb.from("social_templates").update({ config, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+/* ---------- seasons and cohorts ---------- */
+
+export async function addSeason(name: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    if (!name.trim()) return fail("Name the season.");
+    const { data: last } = await sb.from("social_seasons").select("number").order("number", { ascending: false }).limit(1);
+    const { error } = await sb.from("social_seasons").insert({ name: name.trim(), number: (last?.[0]?.number ?? 0) + 1 });
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+export async function addCohort(seasonId: string, name: string, startDate: string | null): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    if (!name.trim()) return fail("Name the cohort.");
+    const { data, error } = await sb.from("social_cohorts").insert({ season_id: seasonId, name: name.trim(), start_date: startDate || null }).select("id").single();
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true, id: data.id } as Result;
+  })) as Result;
+}
+
+async function cohortContext(sb: Awaited<ReturnType<typeof db>>, cohortId: string) {
+  const [{ data: cohort }, { data: tpl }, { data: members }, { data: setting }] = await Promise.all([
+    sb.from("social_cohorts").select("*").eq("id", cohortId).single(),
+    sb.from("social_templates").select("id").eq("kind", "cohort_reveal").eq("active", true).limit(1).single(),
+    sb.from("social_cast_members").select("id,name,season_id").eq("cohort_id", cohortId).order("name"),
+    sb.from("social_settings").select("value").eq("key", "reveal_weekdays").maybeSingle(),
+  ]);
+  const { data: steps } = await sb.from("social_template_steps").select("*").eq("template_id", tpl?.id ?? "");
+  return { cohort, tpl, members: members ?? [], steps: (steps ?? []) as StepRow[], weekdays: (setting?.value as number[] | undefined) ?? [2] };
+}
+
+/** Make sure the cohort has a reveal cycle, then (re)build it. Posts you moved by hand are kept. */
+export async function rebuildReveals(cohortId: string, startDate?: string): Promise<Result & { warnings?: string[] }> {
+  return (await guard(async () => {
+    const sb = await db();
+    const ctx = await cohortContext(sb, cohortId);
+    if (!ctx.cohort || !ctx.tpl) return fail("Cohort or cohort template not found.");
+    const start = startDate ?? ctx.cohort.start_date;
+    if (!start) return fail("Set the cohort start date first.");
+    if (startDate) await sb.from("social_cohorts").update({ start_date: startDate, start_date_confirmed: true }).eq("id", cohortId);
+
+    let { data: cycle } = await sb.from("social_cycles").select("*").eq("cohort_id", cohortId).eq("kind", "cohort").maybeSingle();
+    if (!cycle) {
+      const made = await sb.from("social_cycles").insert({ kind: "cohort", template_id: ctx.tpl.id, cohort_id: cohortId, anchor_date: start }).select("*").single();
+      cycle = made.data;
+    } else await sb.from("social_cycles").update({ anchor_date: start }).eq("id", cycle.id);
+    if (!cycle) return fail("Couldn't create the reveal plan.");
+
+    const { data: existing } = await sb.from("social_posts").select("id,title,template_step_id,scheduled_date,date_locked,status").eq("cycle_id", cycle.id);
+    const engineSteps = ctx.steps.map(toEngineStep);
+    const repeatIds = new Set(ctx.steps.filter((x) => x.repeat_per_member).map((x) => x.id));
+    const planned = generateCohortReveals(engineSteps, start, ctx.members.map((m) => ({ name: m.name })), { revealWeekdays: ctx.weekdays });
+    // One-off steps follow the start date unless you moved them by hand.
+    const oneOff = (existing ?? []).filter((p) => !repeatIds.has(p.template_step_id ?? ""));
+    const moves = rescheduleCycle(oneOff.map((p) => ({ id: p.id, stepId: p.template_step_id, date: p.scheduled_date, dateLocked: p.date_locked })), engineSteps, start).filter((m) => m.changed);
+    await Promise.all(moves.map((m) => sb.from("social_posts").update({ scheduled_date: m.date }).eq("id", m.id)));
+    // Reveal posts are rebuilt per cast member. Locked posts and anything past Idea stay as they are.
+    const drop = (existing ?? []).filter((p) => repeatIds.has(p.template_step_id ?? "") && !p.date_locked && p.status === "Idea").map((p) => p.id);
+    if (drop.length) await sb.from("social_posts").delete().in("id", drop);
+    const kept = (existing ?? []).filter((p) => !drop.includes(p.id));
+    const have = new Set(kept.map((p) => p.template_step_id));
+    const keptTitles = new Set(kept.map((p) => p.title));
+    const fresh = planned.items.filter((i) => (repeatIds.has(i.stepId) ? !keptTitles.has(i.title) : !have.has(i.stepId)));
+    if (fresh.length) {
+      const { data: posts, error } = await sb.from("social_posts").insert(fresh.map((i) => ({
+        cycle_id: cycle!.id, template_step_id: i.stepId, cohort_id: cohortId, item_kind: i.itemKind, title: i.title, post_type: i.postType, phase: i.phase,
+        mix: i.mix, goal: i.goal, base_placement: i.basePlacement, placement: i.placement, scheduled_date: i.date, scheduled_time: timeFor(i),
+        owner_text: i.ownerText, hook: i.hook, cta: i.cta, source_footage: i.sourceFootage, sop_ref: i.sopRef, notes: i.notes,
+      }))).select("id,template_step_id,item_kind");
+      if (error) return fail(error.message);
+      const plat = (posts ?? []).filter((p) => p.item_kind === "post").flatMap((p) =>
+        (fresh.find((i) => i.stepId === p.template_step_id)?.platforms ?? []).map((pl) => ({ post_id: p.id, platform: pl })));
+      if (plat.length) await sb.from("social_post_platforms").insert(plat);
+    }
+    await recomputePlacements(sb);
+    refresh();
+    return { ok: true, warnings: planned.warnings } as Result & { warnings?: string[] };
+  })) as Result & { warnings?: string[] };
 }

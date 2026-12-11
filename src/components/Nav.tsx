@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import { CalendarDays, ChartNoAxesGantt, House, ListChecks, Settings, Users } from "lucide-react";
+import { CalendarDays, ChartNoAxesGantt, Ellipsis, FileStack, House, Layers, ListChecks, Settings, Users } from "lucide-react";
 import { Logo } from "./Logo";
 
 const ITEMS = [
@@ -11,10 +11,13 @@ const ITEMS = [
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/posts", label: "Posts", icon: ListChecks },
   { href: "/cast", label: "Cast", icon: Users },
+  { href: "/seasons", label: "Seasons", icon: Layers },
   { href: "/timeline", label: "Timeline", icon: ChartNoAxesGantt },
+  { href: "/templates", label: "Templates", icon: FileStack },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
-const MOBILE = ITEMS.filter((i) => i.href !== "/timeline");
+const MORE_PATHS = ["/more", "/settings", "/timeline", "/seasons", "/templates"];
+const MOBILE = [...ITEMS.slice(0, 4), { href: "/more", label: "More", icon: Ellipsis }];
 
 const active = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
 
@@ -47,7 +50,7 @@ export function BottomNav({ pending }: { pending: number }) {
     <nav aria-label="Main" className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-line bg-bg/95 backdrop-blur safe-bottom">
       <ul className="grid grid-cols-5">
         {MOBILE.map(({ href, label, icon: Icon }) => {
-          const on = active(path, href);
+          const on = href === "/more" ? MORE_PATHS.some((m) => active(path, m)) : active(path, href);
           return (
             <li key={href}>
               <Link href={href} aria-current={on ? "page" : undefined} className="flex flex-col items-center justify-center gap-1 h-[60px] relative">
