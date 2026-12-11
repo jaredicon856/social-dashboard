@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState, useTransition, Suspense } from "react";
 import { closePost, usePostId } from "./OpenPost";
 import * as Dialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
-import { ArrowRight, Check, Lock, Paperclip, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { ArrowRight, Check, Lock, Paperclip, RotateCcw, TriangleAlert, X, ChevronDown } from "lucide-react";
 import { attachMedia, resetPost, savePost, transition, signedUrl } from "@/lib/actions";
-import { findPlaceholders, type Status } from "@/lib/scheduling";
+import { STATUS_ORDER, findPlaceholders, type Status } from "@/lib/scheduling";
 import { createClient } from "@/lib/supabase/client";
 import { KIND_META, PLATFORM_LABEL, cycleKindsFrom, fmtDate, kindOfRows } from "@/lib/ui-client";
 import type { CastRow, CycleRow, MediaRow, PlatformRow, PostRow } from "@/lib/types";
@@ -137,7 +137,16 @@ function Editor({ post, platforms, media, cast, cycles, readOnly }: Props & { po
           <Dialog.Close className="grid size-10 place-items-center rounded-full hover:bg-black/5 shrink-0" aria-label="Close"><X size={20} /></Dialog.Close>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <StatusBadge status={post.status} />
+          {readOnly ? <StatusBadge status={post.status} /> : (
+            <label className="relative inline-flex items-center">
+              <span className="sr-only">Change status</span>
+              <select value={post.status} disabled={pending} onChange={(e) => move(e.target.value as Status)}
+                className="h-8 cursor-pointer appearance-none rounded-full border border-line bg-surface pl-3.5 pr-8 text-xs font-bold hover:border-accent/50 disabled:opacity-60">
+                {(isTask ? STATUS_ORDER.filter((x) => ["Idea", "In progress", "Done"].includes(x)) : STATUS_ORDER).map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+              <ChevronDown size={14} className="pointer-events-none absolute right-2.5 text-muted" aria-hidden />
+            </label>
+          )}
           {post.approved_by && <span className="text-xs text-muted">by {post.approved_by.split("@")[0]}</span>}
           {post.date_locked && <span className="inline-flex items-center gap-1 text-xs text-muted"><Lock size={12} /> Date locked</span>}
         </div>
