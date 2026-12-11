@@ -57,7 +57,7 @@ export function SideNav({ pending, email }: { pending: number; email: string }) 
     <aside className="hidden md:flex fixed inset-y-0 left-0 w-64 flex-col border-r border-line bg-bg px-4 py-6">
       <div className="mb-8 ml-3 flex w-fit flex-col items-center pt-1">
         <Logo height={68} badge={false} />
-        <p className="mt-1.5 text-[11px] font-extrabold uppercase tracking-[.22em] text-ink">Social planner</p>
+        <span className="mt-1 rounded-full bg-ink px-3 py-[3px] text-[9px] font-bold uppercase tracking-[.18em] text-white">Social planner</span>
       </div>
       <nav className="flex flex-col gap-1" aria-label="Main">
         {ITEMS.map(({ href, label, icon }) => (
