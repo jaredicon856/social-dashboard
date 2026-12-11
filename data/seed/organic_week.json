@@ -1,0 +1,149 @@
+{
+  "name": "Organic weekly",
+  "config": {
+    "start_week": "2026-12-14",
+    "repeat_weeks": 26
+  },
+  "steps": [
+    {
+      "position": 1,
+      "step": "Behind the scenes from the villa — photo dump or day-in-the-life Reel.",
+      "item_kind": "post",
+      "weekday": 0,
+      "phase": null,
+      "post_type": "BTS",
+      "mix": "Brand",
+      "goal": "Grow",
+      "placement": "Story",
+      "platforms": [
+        "instagram",
+        "facebook"
+      ],
+      "platform_text": "IG carousel or Reel, FB",
+      "owner_text": "Miah",
+      "hook": "What a day at the villa actually looks like.",
+      "cta": "Follow along for the full season.",
+      "source_footage": "Drive › Event Content (iPhone BTS dumps)",
+      "sop_ref": "SOP 05, SOP 07",
+      "notes": "Collab with any cast member in it.",
+      "calendar_label": "BTS · Villa BTS (IG carousel or Reel, FB)"
+    },
+    {
+      "position": 2,
+      "step": "How Speaker Island works — process carousel (reveal call → stations → signature speech).",
+      "item_kind": "post",
+      "weekday": 1,
+      "phase": null,
+      "post_type": "Marketing",
+      "mix": "Brand",
+      "goal": "Grow",
+      "placement": "Feed",
+      "platforms": [
+        "instagram",
+        "facebook"
+      ],
+      "platform_text": "IG carousel, FB",
+      "owner_text": "Miah",
+      "hook": "How a story becomes a signature speech.",
+      "cta": "Save this for later.",
+      "source_footage": "Brand AI agent graphics",
+      "sop_ref": "SOP 05",
+      "notes": "Shares and saves are the main Grow numbers (SOP 01).",
+      "calendar_label": "Marketing · Process carousel (IG carousel, FB)"
+    },
+    {
+      "position": 3,
+      "step": "Famous speech moment — short clip or quote card made to be sent to a friend.",
+      "item_kind": "post",
+      "weekday": 2,
+      "phase": null,
+      "post_type": "Inspirational",
+      "mix": "Inspiration",
+      "goal": "Grow",
+      "placement": "Feed",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "youtube"
+      ],
+      "platform_text": "IG Reel, FB, YouTube Short",
+      "owner_text": "Miah",
+      "hook": "[Famous line] — [Speaker], [year].",
+      "cta": "Send this to someone who needs it today.",
+      "source_footage": "Public-domain or licensed footage only",
+      "sop_ref": "SOP 06",
+      "notes": "Check rights before posting. Aim: shares, saves, follows.",
+      "calendar_label": "Inspirational · Famous speech moment (IG Reel, FB, YouTube Short)"
+    },
+    {
+      "position": 4,
+      "step": "Team and production behind the scenes — setting up stations, coaching, prep.",
+      "item_kind": "post",
+      "weekday": 3,
+      "phase": null,
+      "post_type": "BTS",
+      "mix": "Brand",
+      "goal": "Grow",
+      "placement": "Story",
+      "platforms": [
+        "instagram",
+        "facebook"
+      ],
+      "platform_text": "IG Reel + Stories, FB",
+      "owner_text": "Miah",
+      "hook": "Before the cameras roll.",
+      "cta": "Follow for Season 2.",
+      "source_footage": "Drive › Event Content; production raw footage",
+      "sop_ref": "SOP 07",
+      "notes": null,
+      "calendar_label": "BTS · Team BTS (IG Reel + Stories, FB)"
+    },
+    {
+      "position": 5,
+      "step": "Apply post — cast testimonial or \"Is this for you?\" post with a clear call to apply.",
+      "item_kind": "post",
+      "weekday": 5,
+      "phase": null,
+      "post_type": "Sales",
+      "mix": "Brand",
+      "goal": "Apply",
+      "placement": "Feed",
+      "platforms": [
+        "instagram",
+        "facebook",
+        "youtube"
+      ],
+      "platform_text": "IG, FB, YouTube Short",
+      "owner_text": "Miah; Jared (ManyChat flow)",
+      "hook": "[Short quote from a cast testimonial.]",
+      "cta": "Comment [KEYWORD] to apply for Season 2.",
+      "source_footage": "Cast reveal call testimonials (Drive › Pre-Event Content)",
+      "sop_ref": "SOP 01, SOP 04",
+      "notes": "Content requests: Season 1 alumni only.",
+      "calendar_label": "Sales · Apply post (IG, FB, YouTube Short)"
+    },
+    {
+      "position": 6,
+      "step": "Reshare an inspirational post from another account (a speaker, founder or cast member) to Stories. Our own quote card is the backup.",
+      "item_kind": "post",
+      "weekday": 6,
+      "phase": null,
+      "post_type": "Inspirational",
+      "mix": "Inspiration",
+      "goal": "Grow",
+      "placement": "Reshare",
+      "platforms": [
+        "instagram",
+        "facebook"
+      ],
+      "platform_text": "IG Story, FB Story",
+      "owner_text": "Miah",
+      "hook": "[Their post] with the original creator tagged.",
+      "cta": "Add one line on why it hit, e.g. \"This one stuck with me.\"",
+      "source_footage": "Other accounts' posts (credit and tag the creator); backup: Brand AI agent quote card",
+      "sop_ref": "SOP 06, SOP 02",
+      "notes": "Only reshare posts that allow sharing. Always credit the original account.",
+      "calendar_label": "Inspirational · Inspirational reshare (IG Story, FB Story)"
+    }
+  ]
+}

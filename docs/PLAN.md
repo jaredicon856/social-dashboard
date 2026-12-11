@@ -81,7 +81,8 @@ create table social_template_steps (
   platforms text[] not null default '{}',
   owner_text text, hook text, cta text,
   source_footage text, sop_ref text, notes text,
-  only_seasons int[],                                  -- e.g. Upsell step: {1}
+  optional boolean not null default false,             -- e.g. Jason Blair upsell, opt-in per cast member
+  repeat_per_member boolean not null default false,    -- cohort reveals: one post per cast member
   calendar_label text
 );
 
@@ -107,8 +108,9 @@ create table social_posts (
   post_type text, phase text,
   mix text check (mix in ('Speaker','Brand','Inspiration')),
   goal text check (goal in ('Grow','Apply')),
-  placement text check (placement in ('Feed','Story','Reshare')),
-  placement_auto_moved boolean not null default false, -- Story rule applied
+  base_placement text check (base_placement in ('Feed','Story','Reshare')), -- from the template
+  placement text check (placement in ('Feed','Story','Reshare')),          -- after the Story rule
+  placement_auto_moved boolean not null default false,
   scheduled_date date not null,
   scheduled_time time,
   timezone text not null default 'America/Chicago',
@@ -210,7 +212,7 @@ No React, no Supabase, no `Date.now()` inside. Dates are `YYYY-MM-DD` strings so
 | Function | Rule |
 |---|---|
 | `addDays(date, n)` | Calendar-day arithmetic, DST safe |
-| `generateCastCycle(steps, episodeDate, cast)` | date = episode + `offset_days`. Skips steps whose `only_seasons` excludes the cast member's season. Fills `[Name]` in hook/CTA/title from the cast member. Returns posts and tasks |
+| `generateCastCycle(steps, episodeDate, cast)` | date = episode + `offset_days`. Skips optional steps unless the cast member opts in. Fills `[Name]` in hook/CTA/title from the cast member. Returns posts and tasks |
 | `generateCohortReveals(steps, cohortStart)` | date = cohort start + offset |
 | `generateOrganic(steps, startMonday, weeks)` | One post per template row per week on its weekday, for N weeks |
 | `applyStoryRule(items, {enabled})` | On any date with a non-task cast-member post, organic `Feed` posts move to `Story` and get `placement_auto_moved = true`. Reshare and Story posts do not change |
@@ -274,7 +276,7 @@ Things I can't decide for you, with the default I will use if you say nothing.
 3. **Episode day.** SOP 01 says Friday, SOP 09 says Sunday, Glenn's tab says Thu Dec 17. Default: Dec 17, flagged "not confirmed" on his page until you confirm.
 4. **Cohort 2 start.** Sheet Jan 4 2027, SOP 10 says Feb 6-7. Default: Jan 4, flagged unconfirmed.
 5. **Friday.** No organic post, SOP 01 wants a daily feed post. Default: leave empty, Home shows "no feed post" as a problem every Friday. Tell me what Friday should be and I add a template row.
-6. **Upsell step.** The template has "Podcast clip from Jason Blair's show" at +5 with a note "Season 1 only: Kenyon, Victoria, Helen, delete this row for others". Glenn's tab dropped it. Default: store it as a step with `only_seasons = {1}` and skip it for Glenn. Is Glenn Season 1? His tab says Season 1.
+6. **Upsell step.** The template has "Podcast clip from Jason Blair's show" at +5 with a note "Season 1 only: Kenyon, Victoria, Helen, delete this row for others". Glenn's tab dropped it. Resolved: the step is stored as `optional` and generated only for cast members flagged for it. Glenn is not flagged, so his cycle matches his tab (16 items).
 7. **Time of day.** The sheet has dates only. The S2 note suggests Wed 12pm or 6pm. Default times per platform and day are a Settings value, empty until you fill them in. Posts without a time show as "all day".
 8. **Past-dated posts.** Today is Dec 11. Glenn's -7 posts were due Dec 10. Statuses in the sheet are all "Idea" and you said to ignore them. Default: import everything as Idea. Home will flag the Dec 10 posts as problems. Mark them Done instead?
 9. **S2 reveals repeat.** The sheet has one row, "Reveals start posting, one cast member per post" at -14. How many posts and how often? Default: I need the cast count and cadence. Until then, one row.
