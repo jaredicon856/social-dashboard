@@ -5,7 +5,7 @@ import { closePost, useOpenPost, usePostId } from "./OpenPost";
 import * as Dialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { ArrowRight, Check, ChevronDown, Lock, RotateCcw, ThumbsDown, ThumbsUp, Trash2, TriangleAlert, X } from "lucide-react";
-import { deletePosts, rejectPosts, resetPost, savePost, setPostPlatforms, transition } from "@/lib/actions";
+import { deletePosts, rejectPosts, resetPost, savePost, setPostPlatforms, transition, updateSetting } from "@/lib/actions";
 import { STATUS_ORDER, findPlaceholders, type Platform, type Status } from "@/lib/scheduling";
 import { runCheck } from "@/lib/check";
 import { STATUS_STYLE } from "@/lib/ui";
@@ -138,6 +138,15 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
   });
 
   const say = (tone: "ok" | "bad", text: string, items?: string[]) => setMsg({ tone, text, list: items });
+
+  /** Tags typed here join the shared list in Settings, so the next post offers them as one-click chips. */
+  function saveStandingTags(add: string[]) {
+    start(async () => {
+      const next = [...new Set([...standingTags, ...add])];
+      const r = await updateSetting("standing_tags", next);
+      say(r.ok ? "ok" : "bad", r.ok ? `Saved ${add.join(", ")} to the tag list.` : r.error ?? "Couldn't save the tag.");
+    });
+  }
 
   const [askDelete, setAskDelete] = useState(false);
   function remove() {
@@ -377,6 +386,14 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
             </div>
             {!isTask && <>
               <label className="block"><span className="label">Tags</span><input value={f.tags} onChange={set("tags")} placeholder="@reece, @justin, …" disabled={readOnly} className={field} /></label>
+              {!readOnly && tagList.some((t) => !standingTags.includes(t)) && (
+                <div className="flex flex-wrap items-center gap-1.5 -mt-1">
+                  <span className="text-xs text-muted">Save to the tag list:</span>
+                  {tagList.filter((t) => !standingTags.includes(t)).map((t) => (
+                    <button key={t} type="button" disabled={pending} onClick={() => saveStandingTags([t])} className="rounded-full border border-dashed border-accent bg-surface px-2.5 py-1 text-xs font-semibold text-accent hover:bg-accent-soft">+ Save {t}</button>
+                  ))}
+                </div>
+              )}
               {!readOnly && standingTags.some((t) => !tagList.includes(t)) && (
                 <div className="flex flex-wrap items-center gap-1.5 -mt-1">
                   <span className="text-xs text-muted">Add:</span>
