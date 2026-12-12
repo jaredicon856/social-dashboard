@@ -381,8 +381,11 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block"><span className="label">Owner</span><input value={f.owner} onChange={set("owner")} disabled={readOnly} className={field} /></label>
               <label className="block"><span className="label">Phase</span>
-                <input list="si-phases" value={f.phase} onChange={set("phase")} disabled={readOnly} className={field} />
-                <datalist id="si-phases">{labels.phases.map((p) => <option key={p.name} value={p.name} />)}</datalist></label>
+                <select value={f.phase} onChange={set("phase")} disabled={readOnly} className={field}>
+                  <option value="">None</option>
+                  {f.phase && !labels.phases.some((p) => p.name === f.phase) && <option value={f.phase}>{f.phase}</option>}
+                  {labels.phases.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+                </select></label>
             </div>
             {!isTask && <>
               <label className="block"><span className="label">Tags</span><input value={f.tags} onChange={set("tags")} placeholder="@reece, @justin, …" disabled={readOnly} className={field} /></label>

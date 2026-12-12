@@ -102,7 +102,11 @@ export function StepEditor({ template, step, weekday, onClose, readOnly }: { tem
                 <label className="block"><span className="label">Call to action</span><textarea rows={2} {...txt("cta")} className={field} /></label>
               </>)}
 
-              <label className="block"><span className="label">Phase</span><input list="si-step-phases" {...txt("phase")} placeholder="Pre-episode / Press" className={field} /><datalist id="si-step-phases">{labels.phases.map((p) => <option key={p.name} value={p.name} />)}</datalist></label>
+              <label className="block"><span className="label">Phase</span><select value={f.phase ?? ""} onChange={(e) => set("phase", (e.target.value || null) as never)} className={field}>
+                <option value="">None</option>
+                {f.phase && !labels.phases.some((p) => p.name === f.phase) && <option value={f.phase}>{f.phase}</option>}
+                {labels.phases.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+              </select></label>
               <label className="block"><span className="label">Source footage</span><input {...txt("source_footage")} className={field} /></label>
               <label className="block"><span className="label">SOP</span><input {...txt("sop_ref")} className={field} /></label>
               <label className="block"><span className="label">Notes</span><textarea rows={3} {...txt("notes")} className={field} /></label>
