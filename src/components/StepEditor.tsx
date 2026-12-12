@@ -50,7 +50,7 @@ export function StepEditor({ template, step, weekday, onClose, readOnly }: { tem
     <Dialog.Root open onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <Dialog.Content aria-describedby={undefined} className="fixed z-50 bg-bg outline-none flex flex-col inset-x-0 bottom-0 h-[93dvh] rounded-t-[28px] md:inset-y-0 md:right-0 md:left-auto md:bottom-0 md:h-auto md:w-[560px] md:rounded-none md:rounded-l-[28px] overflow-hidden animate-[rise_.22s_cubic-bezier(.2,.8,.2,1)] md:animate-[slide_.22s_cubic-bezier(.2,.8,.2,1)]">
+        <Dialog.Content aria-describedby={undefined} className="fixed z-50 bg-bg outline-none flex flex-col inset-x-0 bottom-0 h-[93dvh] rounded-t-[28px] md:inset-y-0 md:right-0 md:left-auto md:bottom-0 md:h-auto md:w-[min(720px,92vw)] xl:w-[min(800px,70vw)] md:rounded-none md:rounded-l-[28px] overflow-hidden animate-[rise_.22s_cubic-bezier(.2,.8,.2,1)] md:animate-[slide_.22s_cubic-bezier(.2,.8,.2,1)]">
           <form onSubmit={submit} className="flex flex-col min-h-0 flex-1">
             <header className="shrink-0 px-5 pt-4 pb-3 border-b border-line flex items-center gap-3">
               <div className="flex-1"><p className="text-[11px] font-bold uppercase tracking-[.1em] text-muted">{template.name}</p>
