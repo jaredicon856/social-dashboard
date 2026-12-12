@@ -12,6 +12,7 @@ import { STATUS_STYLE } from "@/lib/ui";
 import { PLATFORM_LABEL, cycleKindsFrom, fmtDate, kindOfRows } from "@/lib/ui-client";
 import type { CastRow, CycleRow, HashtagSetRow, MediaRow, PlatformRow, PostRow } from "@/lib/types";
 import { StatusBadge, btn, field } from "./ui";
+import { ContentTypePicker } from "./ContentTypePicker";
 import { useLabels, usePeople } from "./LabelsContext";
 import { MediaManager, useSignedUrls } from "./MediaManager";
 import { PostHistory } from "./PostHistory";
@@ -354,8 +355,8 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
                 <select value={f.placement} onChange={set("placement")} disabled={readOnly} className={field}>
                   {Object.entries(labels.placement).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select></label>
-              <label className="block"><span className="label">Post name</span>
-                <input value={f.postType} onChange={set("postType")} disabled={readOnly} className={field} /></label>
+              <label className="block"><span className="label">Post type</span>
+                <ContentTypePicker value={f.postType} onChange={(v) => setF((x) => ({ ...x, postType: v }))} disabled={readOnly} readOnly={readOnly} /></label>
             </section>
           )}
 

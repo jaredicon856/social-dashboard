@@ -7,6 +7,7 @@ import { Trash2, X } from "lucide-react";
 import { deleteStep, saveStep, type StepInput } from "@/lib/actions";
 import type { StepRow, TemplateRow } from "@/lib/types";
 import { btn, field } from "./ui";
+import { ContentTypePicker } from "./ContentTypePicker";
 import { useLabels } from "./LabelsContext";
 
 const PLATS = ["instagram", "facebook", "youtube", "linkedin"];
@@ -86,7 +87,7 @@ export function StepEditor({ template, step, weekday, onClose, readOnly }: { tem
                     <select value={f.goal ?? ""} onChange={(e) => set("goal", e.target.value || null)} className={field}>{Object.entries(labels.goal).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
                   <label className="block"><span className="label">Placement</span>
                     <select value={f.placement ?? "Feed"} onChange={(e) => set("placement", e.target.value)} className={field}>{Object.entries(labels.placement).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-                  <label className="block"><span className="label">Post name</span><input {...txt("post_type")} placeholder="Mini trailer" className={field} /></label>
+                  <label className="block"><span className="label">Post type</span><ContentTypePicker value={f.post_type ?? ""} onChange={(v) => set("post_type", (v || null) as never)} /></label>
                 </div>
                 <div>
                   <span className="label">Platforms</span>

@@ -734,6 +734,68 @@ export async function deleteHashtagSet(id: string): Promise<Result> {
   })) as Result;
 }
 
+/* ---------- content types ---------- */
+
+/** Add a content type to the shared list. Asking for one that exists (any capitalization) returns the existing name. */
+export async function createContentType(name: string): Promise<Result & { name?: string }> {
+  return (await guard(async () => {
+    const sb = await db();
+    const n = name.trim().replace(/\s+/g, " ");
+    if (!n) return fail("Type a name first.");
+    if (n.length > 60) return fail("Keep the name under 60 characters.");
+    const { data: all } = await sb.from("social_content_types").select("name");
+    const hit = (all ?? []).find((r) => r.name.toLowerCase() === n.toLowerCase());
+    if (hit) return { ok: true, name: hit.name } as Result & { name?: string };
+    const { error } = await sb.from("social_content_types").insert({ name: n });
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true, name: n } as Result & { name?: string };
+  })) as Result & { name?: string };
+}
+
+/** Rename a type everywhere it is used, so posts, templates and the list stay in step. */
+export async function renameContentType(id: string, to: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const n = to.trim().replace(/\s+/g, " ");
+    if (!n) return fail("Name the type.");
+    if (n.length > 60) return fail("Keep the name under 60 characters.");
+    const { data: cur } = await sb.from("social_content_types").select("name").eq("id", id).maybeSingle();
+    if (!cur) return fail("That type is gone. Refresh the page.");
+    if (cur.name === n) return { ok: true } as Result;
+    const { data: all } = await sb.from("social_content_types").select("id,name");
+    if ((all ?? []).some((r) => r.id !== id && r.name.toLowerCase() === n.toLowerCase())) return fail(`"${n}" already exists.`);
+    const { error } = await sb.from("social_content_types").update({ name: n }).eq("id", id);
+    if (error) return fail(error.message);
+    const [a, b] = await Promise.all([
+      sb.from("social_posts").update({ post_type: n }).eq("post_type", cur.name),
+      sb.from("social_template_steps").update({ post_type: n }).eq("post_type", cur.name),
+    ]);
+    if (a.error || b.error) return fail((a.error ?? b.error)!.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+/** Remove a type from the list. Blocked while any post or template step still uses it. */
+export async function deleteContentType(id: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { data: cur } = await sb.from("social_content_types").select("name").eq("id", id).maybeSingle();
+    if (!cur) return { ok: true } as Result;
+    const [a, b] = await Promise.all([
+      sb.from("social_posts").select("id", { count: "exact", head: true }).eq("post_type", cur.name),
+      sb.from("social_template_steps").select("id", { count: "exact", head: true }).eq("post_type", cur.name),
+    ]);
+    const used = (a.count ?? 0) + (b.count ?? 0);
+    if (used) return fail(`"${cur.name}" is still used by ${a.count ?? 0} post${a.count === 1 ? "" : "s"} and ${b.count ?? 0} template step${b.count === 1 ? "" : "s"}. Change those first, or rename the type instead.`);
+    const { error } = await sb.from("social_content_types").delete().eq("id", id);
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
 /** Rename a phase everywhere it is used, so plans, templates and the Settings list stay in step. */
 export async function renamePhase(from: string, to: string): Promise<Result> {
   return (await guard(async () => {

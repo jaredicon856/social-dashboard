@@ -40,6 +40,7 @@ export interface PostRow {
   updated_at?: string;
 }
 
+export interface ContentTypeRow { id: string; name: string }
 export interface HashtagSetRow { id: string; name: string; tags: string[] }
 export interface StatusLogRow { id: number; post_id: string; from_status: string | null; to_status: string; by_email: string; reason: string | null; at: string }
 export interface EditLogRow { id: number; entity: string; entity_id: string | null; label: string | null; action: string; field: string | null; old_value: string | null; new_value: string | null; by_email: string; at: string }
@@ -122,6 +123,7 @@ export interface Workspace {
   templates: TemplateRow[];
   steps: StepRow[];
   hashtagSets: HashtagSetRow[];
+  contentTypes: ContentTypeRow[];
   allowed: AllowedEmailRow[];
   settings: Settings;
   /** Local demo mode: edits are not saved. */

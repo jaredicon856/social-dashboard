@@ -26,7 +26,7 @@ export const loadWorkspace = cache(async (): Promise<Workspace> => {
     s.platforms.filter((x) => demo.some((p) => p.id === x.post_id)).forEach((x) => { x.caption = x.platform === "youtube" ? "Full episode is live." : "He built it from a garage. Here is the one decision that changed everything. Watch the full episode on YouTube."; x.yt_title = "The decision that changed everything"; });
     const media = demo.slice(0, 2).map((p, i) => ({ id: `demo-media-${i}`, post_id: p.id, storage_path: null, drive_url: "https://drive.google.com/", kind: "video" as const, mime: null }));
     return {
-      user: { email: "demo@local" }, ...s, media, hashtagSets: [{ id: "demo-set", name: "Speaker Island core", tags: ["#speakerisland", "#podcast", "#entrepreneur"] }],
+      user: { email: "demo@local" }, ...s, media, contentTypes: [...new Set(s.posts.map((p) => p.post_type).filter(Boolean) as string[])].sort().map((name) => ({ id: `demo-ct-${name}`, name })), hashtagSets: [{ id: "demo-set", name: "Speaker Island core", tags: ["#speakerisland", "#podcast", "#entrepreneur"] }],
       settings: { ...DEFAULT_SETTINGS, standing_tags: ["@reece", "@justin", "@jared"] }, readOnly: true,
       allowed: [{ email: "admin@projecticon.io", display_name: "Jared", active: true }],
     };
@@ -34,7 +34,7 @@ export const loadWorkspace = cache(async (): Promise<Workspace> => {
   const sb = await createClient();
   const { data: claims } = await sb.auth.getClaims();
   const email = String(claims?.claims?.email ?? "");
-  const [posts, platforms, media, cast, seasons, cohorts, cycles, templates, steps, allowed, settings, hashtagSets] = await Promise.all([
+  const [posts, platforms, media, cast, seasons, cohorts, cycles, templates, steps, allowed, settings, hashtagSets, contentTypes] = await Promise.all([
     sb.from("social_posts").select("*").order("scheduled_date").order("scheduled_time", { nullsFirst: true }).limit(5000),
     sb.from("social_post_platforms").select("*").limit(10000),
     sb.from("social_media").select("id,post_id,storage_path,drive_url,kind,mime,uploaded_by,created_at").order("created_at").limit(10000),
@@ -47,13 +47,14 @@ export const loadWorkspace = cache(async (): Promise<Workspace> => {
     sb.from("social_allowed_emails").select("email,display_name,active").order("email"),
     sb.from("social_settings").select("*"),
     sb.from("social_hashtag_sets").select("*").order("name"),
+    sb.from("social_content_types").select("id,name").order("name"),
   ]);
   const kv = Object.fromEntries((settings.data ?? []).map((r) => [r.key, r.value]));
   return {
     user: { email },
     posts: posts.data ?? [], platforms: platforms.data ?? [], media: media.data ?? [], cast: cast.data ?? [],
     seasons: seasons.data ?? [], cohorts: cohorts.data ?? [], cycles: cycles.data ?? [], templates: templates.data ?? [],
-    steps: steps.data ?? [], hashtagSets: hashtagSets.data ?? [], allowed: allowed.data ?? [],
+    steps: steps.data ?? [], hashtagSets: hashtagSets.data ?? [], contentTypes: contentTypes.data ?? [], allowed: allowed.data ?? [],
     settings: { ...DEFAULT_SETTINGS, ...kv, labels: mergeLabels(kv.labels) }, readOnly: false,
   } as Workspace;
 });
