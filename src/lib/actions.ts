@@ -12,6 +12,7 @@ import { runCheck } from "./check";
 import type { Labels } from "./labels";
 import { toEngineStep, timeFor } from "./seed/build";
 import { PLATFORM_NAME } from "./fieldNames";
+import { fmtDate, fmtTime } from "./ui";
 import type { CycleRow, EditLogRow, HashtagSetRow, PlatformRow, PostRow, StatusLogRow, StepRow } from "./types";
 import { DEFAULT_SETTINGS } from "./data";
 
@@ -875,17 +876,37 @@ export async function notifySlack(postId: string): Promise<Result> {
       const { data } = await sb.storage.from("social_media").createSignedUrl(m.storage_path as string, 60 * 60 * 24);
       return data?.signedUrl ? `<${data.signedUrl}|${m.kind ?? "file"}: ${(m.storage_path as string).split("/").pop()}>` : null;
     }));
-    const lines = [
-      `*Time to post:* ${p.title}`,
-      `${p.scheduled_date}${p.scheduled_time ? ` at ${String(p.scheduled_time).slice(0, 5)} Central` : ""} · ${(pl ?? []).map((x) => PLATFORM_NAME[x.platform] ?? x.platform).join(", ")}`,
-      ...(pl ?? []).map((x) => `*${PLATFORM_NAME[x.platform] ?? x.platform}* caption:\n${x.caption ?? "(none)"}`),
-      p.tags.length ? `*Tag:* ${p.tags.join(" ")}` : "",
-      p.collaborators.length ? `*Collaborators:* ${p.collaborators.join(" ")}` : "",
-      tags?.tags?.length ? `*Hashtags:* ${tags.tags.join(" ")}` : "",
-      links.filter(Boolean).length ? `*Media (links last 24 hours):*\n${links.filter(Boolean).join("\n")}` : "",
-      `<https://social.speakersisland.com/?post=${p.id}|Open in the dashboard> and paste the live link when it is posted.`,
-    ].filter(Boolean);
-    const res = await fetch(hook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: lines.join("\n\n") }) });
+    // Slack limits a text block to 3000 characters, and a triple backtick inside a caption would end the copy box early.
+    const box = (t: string) => "```" + t.replace(/```/g, "'''").slice(0, 2800) + "```";
+    const sec = (text: string) => ({ type: "section", text: { type: "mrkdwn", text } });
+    const when = `${fmtDate(p.scheduled_date, { weekday: "long", month: "short", day: "numeric" })}${p.scheduled_time ? ` · ${fmtTime(p.scheduled_time)} Central` : ""}`;
+    const names = (pl ?? []).map((x) => PLATFORM_NAME[x.platform] ?? x.platform);
+    const mediaLinks = links.filter(Boolean) as string[];
+    const blocks: object[] = [
+      sec(`<!channel> *Ready to post*\n*${p.title}*`),
+      { type: "context", elements: [{ type: "mrkdwn", text: `:calendar: ${when}   :iphone: ${names.join(", ") || "No platform"}` }] },
+      { type: "divider" },
+      ...(pl ?? []).flatMap((x) => {
+        const n = PLATFORM_NAME[x.platform] ?? x.platform;
+        const out = [sec(`*${n} caption*\n${x.caption ? box(x.caption) : "_No caption._"}`)];
+        if (x.platform === "youtube") {
+          if (x.yt_title) out.push(sec(`*YouTube title*\n${box(x.yt_title)}`));
+          if (x.yt_description) out.push(sec(`*YouTube description*\n${box(x.yt_description)}`));
+          if (x.yt_playlist) out.push(sec(`*YouTube playlist:* ${x.yt_playlist}`));
+        }
+        return out;
+      }),
+      ...(p.tags.length || p.collaborators.length || tags?.tags?.length ? [sec([
+        p.tags.length ? `*Tag:* ${p.tags.join(" ")}` : "",
+        p.collaborators.length ? `*Collaborators:* ${p.collaborators.join(" ")}` : "",
+        tags?.tags?.length ? `*Hashtags*\n${box(tags.tags.join(" "))}` : "",
+      ].filter(Boolean).join("\n"))] : []),
+      ...(mediaLinks.length ? [sec(`*Media* _(download links work for 24 hours)_\n${mediaLinks.map((l) => `• ${l}`).join("\n")}`)] : []),
+      { type: "divider" },
+      { type: "actions", elements: [{ type: "button", text: { type: "plain_text", text: "Open in the dashboard" }, url: `https://social.speakersisland.com/?post=${p.id}`, style: "primary" }] },
+      { type: "context", elements: [{ type: "mrkdwn", text: "Post it, then paste the live link in the dashboard to mark it Live." }] },
+    ];
+    const res = await fetch(hook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: `<!channel> Ready to post: ${p.title}`, blocks: blocks.slice(0, 50) }) });
     if (!res.ok) return fail(`Slack answered ${res.status}.`);
     return { ok: true } as Result;
   })) as Result;
