@@ -26,7 +26,7 @@ function groups(failures: CheckFailure[], d: ReviewData): Group[] {
   return [
     { label: "A caption for every platform", failures: by((f) => ["no_platform", "caption", "yt_title"].includes(f.code) || (f.code === "placeholder" && !isHookCta(f))) },
     { label: "Hook and call to action filled in", failures: by(isHookCta) },
-    { label: d.requiredTags.length ? "Required tags on the post" : "Required tags: none set up yet (add them in Settings)", failures: by((f) => f.code === "tag"), neutral: d.requiredTags.length === 0 },
+    { label: d.requiredTags.length ? `Team tags (optional): ${d.requiredTags.filter((t) => !d.tags.includes(t)).length ? "some not added" : "all added"}` : "Team tags (optional): none set up", failures: [], neutral: true },
     { label: "Hashtags added", failures: by((f) => f.code === "hashtags"), hidden: !d.hashtagsRequired },
     { label: "Media in the right shape, with a cover where needed", failures: by((f) => ["media", "media_shape", "cover"].includes(f.code)) },
     { label: "Collaborator set", failures: by((f) => f.code === "collab"), hidden: !d.isCollab },
@@ -78,7 +78,7 @@ export function ReviewPanel({ data, files, urlOf, failures, labels }: { data: Re
           <h3 className="label">Tags</h3>
           <div className="flex flex-wrap gap-1.5">
             {data.tags.map((t) => <Chip key={t}>{t}</Chip>)}
-            {missingTags.map((t) => <span key={t} className="rounded-full border border-hot/40 bg-hot-soft px-3 py-1 text-[13px] font-semibold text-hot">{t} missing</span>)}
+            {missingTags.map((t) => <span key={t} className="rounded-full border border-dashed border-line px-3 py-1 text-[13px] font-semibold text-muted">{t} not added</span>)}
             {data.tags.length === 0 && missingTags.length === 0 && <span className="text-sm text-muted">No tags.</span>}
           </div>
         </div>

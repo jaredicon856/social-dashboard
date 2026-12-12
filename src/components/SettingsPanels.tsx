@@ -55,7 +55,7 @@ export function SettingsPanels({ settings, allowed, me, readOnly }: { settings: 
 
       <Card className="p-5">
         <h2 className="display text-xl font-semibold mb-1">Standing tags</h2>
-        <p className="text-sm text-muted mb-3">Every post needs these before it can go for approval. Separate with commas.</p>
+        <p className="text-sm text-muted mb-3">Your team tags, such as @reece. Posts offer them as one-click chips. They are a suggestion and never block an approval. Separate with commas.</p>
         <input value={s.standing_tags.join(", ")} disabled={readOnly} onChange={(e) => setS({ ...s, standing_tags: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} placeholder="@reece, @jared, @justin" className={field} />
         <button disabled={pending || readOnly} onClick={() => save("standing_tags", s.standing_tags)} className={`${btn.ink} mt-3`}>Save tags</button>
       </Card>

@@ -59,7 +59,7 @@ export function preSubmitCheck(p: CheckInput): { ok: boolean; failures: CheckFai
       f.push({ code: "cover", message: `${NAME[pl.platform] ?? pl.platform} ${fmt}: needs a cover image.` });
   }
   if (p.media.length === 0) f.push({ code: "media", message: "Attach media or a Drive link." });
-  for (const t of p.requiredTags) if (!p.tags.includes(t)) f.push({ code: "tag", message: `Missing tag ${t}.` });
+  // Team tags are a suggestion, not a gate: p.requiredTags is only used to prompt in the screens.
   if (p.hashtags.length === 0) f.push({ code: "hashtags", message: "Add a hashtag set." });
   if (p.isCollab && p.collaborators.length === 0) f.push({ code: "collab", message: "Collab post needs a collaborator." });
   for (const ph of [...findPlaceholders(p.hook), ...findPlaceholders(p.cta)])

@@ -141,7 +141,8 @@ describe("approval rules", () => {
     });
     const codes = r.failures.map((f) => f.code);
     expect(r.ok).toBe(false);
-    expect(codes).toEqual(expect.arrayContaining(["placeholder", "media_shape", "cover", "media", "tag", "hashtags", "collab"]));
+    expect(codes).toEqual(expect.arrayContaining(["placeholder", "media_shape", "cover", "media", "hashtags", "collab"]));
+    expect(codes).not.toContain("tag");
   });
   it("passes a complete post", () => {
     const r = preSubmitCheck({
