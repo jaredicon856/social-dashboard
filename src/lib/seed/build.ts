@@ -64,7 +64,7 @@ export function postRow(item: PlannedItem, ctx: { cycleId: string; castId: strin
     scheduled_date: item.date, scheduled_time: timeFor(item), timezone: "America/Chicago", date_locked: false, status: "Idea",
     owner_text: item.ownerText, owner_emails: [], hook: item.hook, cta: item.cta, source_footage: item.sourceFootage,
     sop_ref: item.sopRef, notes: item.notes, tags: [], collaborators: [], manual_post: true, live_url: null,
-    approved_by: null, approved_at: null,
+    approved_by: null, approved_at: null, rejection_reason: null, rejected_by: null, rejected_at: null, hashtag_set_id: null,
   };
   return { row, platforms: item.itemKind === "post" ? platformRows(postId, item.platforms, ctx.platformText) : [] };
 }

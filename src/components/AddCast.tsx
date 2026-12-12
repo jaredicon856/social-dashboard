@@ -6,6 +6,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
 import { Plus, X } from "lucide-react";
 import { createCast } from "@/lib/actions";
+import { cohortLabel } from "@/lib/ui";
 import { btn, field } from "./ui";
 
 export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { seasons: { id: string; name: string }[]; templates?: { id: string; name: string }[]; cohorts?: { id: string; name: string; season_id: string }[]; readOnly: boolean }) {
@@ -45,7 +46,7 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
               <label className="block"><span className="label">Cohort</span>
                 <select value={f.cohort} onChange={(e) => setF({ ...f, cohort: e.target.value })} className={field}>
                   <option value="">Not assigned yet</option>
-                  {cohorts.filter((c) => c.season_id === f.season).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {cohorts.filter((c) => c.season_id === f.season).map((c) => <option key={c.id} value={c.id}>{cohortLabel(seasons.find((x) => x.id === c.season_id), c)}</option>)}
                 </select></label>
             )}
             {templates.length > 1 && (

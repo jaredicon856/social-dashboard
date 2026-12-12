@@ -2,10 +2,11 @@
 
 import { useMemo, useState, useTransition } from "react";
 import clsx from "clsx";
-import { Check, Download, Search } from "lucide-react";
-import { transition } from "@/lib/actions";
-import { addDays, type Status } from "@/lib/scheduling";
-import { KIND_META, fmtDate, fmtTime, type Kind } from "@/lib/ui";
+import { Check, Download, Search, ThumbsDown } from "lucide-react";
+import { bulkEdit, rejectPosts, transition } from "@/lib/actions";
+import { addDays, STATUS_ORDER, type Status } from "@/lib/scheduling";
+import { fmtDate, fmtTime, type Kind } from "@/lib/ui";
+import { useLabels } from "./LabelsContext";
 import { useOpenPost } from "./OpenPost";
 import { KindDot, Platforms, StatusBadge, btn, field, Empty } from "./ui";
 import { NewPostButton } from "./CreatePost";
@@ -22,12 +23,16 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
   rows: Row[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean; initial: { cast?: string; phase?: string; status?: string };
 }) {
   const open = useOpenPost();
+  const labels = useLabels();
   const [q, setQ] = useState("");
   const [chip, setChip] = useState<(typeof CHIPS)[number]>(initial.status === "late" ? "Late" : "All");
   const [castId, setCastId] = useState(initial.cast ?? "");
   const [tasks, setTasks] = useState(false);
   const [earlier, setEarlier] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
+  const [sort, setSort] = useState<"date" | "status" | "cast" | "owner">("date");
+  const [bulk, setBulk] = useState<null | "reject" | "owner" | "date">(null);
+  const [bulkVal, setBulkVal] = useState("");
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ text: string; list?: string[] } | null>(null);
 
@@ -44,16 +49,25 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
   }), [rows, q, chip, castId, tasks, earlier, today, initial.phase]);
 
   const groups = useMemo(() => {
+    const keyOf = (r: Row) => sort === "date" ? r.date : sort === "status" ? r.status : sort === "cast" ? r.castName ?? "No cast member" : r.owner ?? "No owner";
+    const order = (k: string) => sort === "status" ? String(STATUS_ORDER.indexOf(k as Status)).padStart(2, "0") : k;
     const m = new Map<string, Row[]>();
-    list.forEach((r) => m.set(r.date, [...(m.get(r.date) ?? []), r]));
-    return [...m.entries()];
-  }, [list]);
+    list.forEach((r) => m.set(keyOf(r), [...(m.get(keyOf(r)) ?? []), r]));
+    return [...m.entries()].sort((a, b) => order(a[0]).localeCompare(order(b[0])));
+  }, [list, sort]);
 
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const run = (to: Status) => start(async () => {
     const r = await transition([...sel], to);
     setMsg(r.ok ? { text: `Moved ${sel.size} to ${to}.` } : { text: r.error ?? "Some posts didn't move.", list: r.failures?.flatMap((f) => f.messages.map((m) => `${short(f.title)}: ${m}`)) });
     if (r.ok) setSel(new Set());
+  });
+
+  const applyBulk = () => start(async () => {
+    const ids = [...sel];
+    const r = bulk === "reject" ? await rejectPosts(ids, bulkVal) : bulk === "owner" ? await bulkEdit(ids, { owner: bulkVal }) : await bulkEdit(ids, { date: bulkVal });
+    setMsg(r.ok ? { text: bulk === "reject" ? `Sent ${ids.length} back.` : bulk === "owner" ? `Reassigned ${ids.length}.` : `Moved ${ids.length}.` } : { text: r.error ?? "Couldn't do that." });
+    if (r.ok) { setSel(new Set()); setBulk(null); setBulkVal(""); }
   });
 
   function exportCsv() {
@@ -86,6 +100,9 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
           <option value="">Everyone</option>
           {cast.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
+        <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className={clsx(field, "!w-auto !py-1.5 h-9 !text-[13px] shrink-0")}>
+          <option value="date">Sort: date</option><option value="status">Sort: status</option><option value="cast">Sort: cast member</option><option value="owner">Sort: owner</option>
+        </select>
         <label className="shrink-0 text-[13px] font-medium text-muted flex items-center gap-1.5"><input type="checkbox" checked={tasks} onChange={(e) => setTasks(e.target.checked)} className="size-4 accent-[var(--accent)]" /> Tasks</label>
         <label className="shrink-0 text-[13px] font-medium text-muted flex items-center gap-1.5"><input type="checkbox" checked={earlier} onChange={(e) => setEarlier(e.target.checked)} className="size-4 accent-[var(--accent)]" /> Earlier</label>
       </div>
@@ -96,8 +113,8 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
         <div className="space-y-5">
           {groups.map(([date, items]) => (
             <section key={date}>
-              <h3 className={clsx("sticky top-0 z-10 -mx-4 px-4 md:mx-0 md:px-0 py-2 bg-bg/95 backdrop-blur text-[13px] font-bold uppercase tracking-[.08em]", date === today ? "text-accent" : "text-muted")}>
-                {date === today ? "Today · " : ""}{fmtDate(date, { weekday: "long", month: "short", day: "numeric" })}
+              <h3 className={clsx("sticky top-0 z-10 -mx-4 px-4 md:mx-0 md:px-0 py-2 bg-bg/95 backdrop-blur text-[13px] font-bold uppercase tracking-[.08em]", sort === "date" && date === today ? "text-accent" : "text-muted")}>
+                {sort === "date" ? <>{date === today ? "Today · " : ""}{fmtDate(date, { weekday: "long", month: "short", day: "numeric" })}</> : <>{date} · {items.length}</>}
               </h3>
               <ul className="space-y-2">
                 {items.map((r) => (
@@ -115,7 +132,7 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
                         <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
                           <span>{fmtTime(r.time)}</span>
                           {r.castName && <span>{r.castName}</span>}
-                          <span>{KIND_META[r.kind].label}{r.placement && r.kind !== "task" ? ` · ${r.placement}` : ""}</span>
+                          <span>{labels.kinds[r.kind].label}{r.placement && r.kind !== "task" ? ` · ${r.placement}` : ""}</span>
                           <Platforms list={r.platforms} />
                         </span>
                       </span>
@@ -130,11 +147,26 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
       )}
 
       {sel.size > 0 && (
-        <div className="fixed z-30 inset-x-3 bottom-[76px] md:bottom-6 md:left-[calc(16rem+2.5rem)] md:right-auto md:w-[520px] rounded-2xl bg-ink text-white p-2.5 pl-4 flex items-center gap-2 shadow-xl" role="region" aria-label="Selected posts">
-          <span className="text-sm font-semibold mr-auto">{sel.size} selected</span>
-          <button disabled={pending} onClick={() => run("Ready for approval")} className="h-10 rounded-xl px-3.5 text-sm font-semibold bg-white/15 hover:bg-white/25">Submit</button>
-          <button disabled={pending} onClick={() => run("Approved")} className="h-10 rounded-xl px-4 text-sm font-semibold bg-sun text-ink inline-flex items-center gap-1.5"><Check size={16} /> Approve</button>
-          <button onClick={() => setSel(new Set())} className="h-10 rounded-xl px-3 text-sm text-white/70">Clear</button>
+        <div className="fixed z-30 inset-x-3 bottom-[76px] md:bottom-6 md:left-[calc(16rem+2.5rem)] md:right-auto md:w-[640px] rounded-2xl bg-ink text-white p-2.5 pl-4 shadow-xl space-y-2" role="region" aria-label="Selected posts">
+          {bulk && (
+            <form className="flex flex-wrap items-center gap-2 pt-1" onSubmit={(e) => { e.preventDefault(); applyBulk(); }}>
+              {bulk === "date"
+                ? <input type="date" required autoFocus value={bulkVal} onChange={(e) => setBulkVal(e.target.value)} aria-label="Move to date" className="h-10 flex-1 rounded-xl bg-white px-3 text-sm text-ink" />
+                : <input required autoFocus value={bulkVal} onChange={(e) => setBulkVal(e.target.value)} aria-label={bulk === "reject" ? "Reason" : "New owner"}
+                    placeholder={bulk === "reject" ? "Why are they going back? (required)" : "New owner, for example Miah"} className="h-10 min-w-[200px] flex-1 rounded-xl bg-white px-3 text-sm text-ink placeholder:text-muted" />}
+              <button disabled={pending || (bulk === "reject" && !bulkVal.trim())} className="h-10 rounded-xl bg-sun px-4 text-sm font-semibold text-ink">{bulk === "reject" ? "Send back" : bulk === "owner" ? "Reassign" : "Move"}</button>
+              <button type="button" onClick={() => { setBulk(null); setBulkVal(""); }} className="h-10 rounded-xl px-3 text-sm text-white/70">Cancel</button>
+            </form>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-auto text-sm font-semibold">{sel.size} selected</span>
+            <button disabled={pending} onClick={() => run("Ready for approval")} className="h-10 rounded-xl px-3.5 text-sm font-semibold bg-white/15 hover:bg-white/25">Submit</button>
+            <button disabled={pending} onClick={() => run("Approved")} className="h-10 rounded-xl px-4 text-sm font-semibold bg-sun text-ink inline-flex items-center gap-1.5"><Check size={16} /> Approve</button>
+            <button disabled={pending} onClick={() => setBulk("reject")} className="h-10 rounded-xl px-3.5 text-sm font-semibold bg-white/15 hover:bg-white/25 inline-flex items-center gap-1.5"><ThumbsDown size={15} /> Reject</button>
+            <button disabled={pending} onClick={() => setBulk("owner")} className="h-10 rounded-xl px-3 text-sm font-semibold bg-white/15 hover:bg-white/25">Owner</button>
+            <button disabled={pending} onClick={() => setBulk("date")} className="h-10 rounded-xl px-3 text-sm font-semibold bg-white/15 hover:bg-white/25">Date</button>
+            <button onClick={() => { setSel(new Set()); setBulk(null); }} className="h-10 rounded-xl px-3 text-sm text-white/70">Clear</button>
+          </div>
         </div>
       )}
       <div className="md:hidden fixed right-4 bottom-[84px] z-20" style={{ display: sel.size ? "none" : undefined }}>

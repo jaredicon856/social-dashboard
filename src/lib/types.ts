@@ -33,7 +33,15 @@ export interface PostRow {
   live_url: string | null;
   approved_by: string | null;
   approved_at: string | null;
+  rejection_reason: string | null;
+  rejected_by: string | null;
+  rejected_at: string | null;
+  hashtag_set_id: string | null;
 }
+
+export interface HashtagSetRow { id: string; name: string; tags: string[] }
+export interface StatusLogRow { id: number; post_id: string; from_status: string | null; to_status: string; by_email: string; reason: string | null; at: string }
+export interface EditLogRow { id: number; entity: string; entity_id: string | null; label: string | null; action: string; field: string | null; old_value: string | null; new_value: string | null; by_email: string; at: string }
 
 export interface PlatformRow {
   id: string;
@@ -54,6 +62,8 @@ export interface MediaRow {
   drive_url: string | null;
   kind: "image" | "video" | "cover" | "other" | null;
   mime: string | null;
+  uploaded_by?: string | null;
+  created_at?: string | null;
 }
 
 export interface SeasonRow { id: string; name: string; number: number }
@@ -89,6 +99,8 @@ export interface TemplateRow { id: string; kind: "speaker_cycle" | "organic_week
 export interface AllowedEmailRow { email: string; display_name: string | null; active: boolean }
 
 export interface Settings {
+  labels: import("./labels").Labels;
+  default_hashtag_set_id: string | null;
   feed_mix_goals: { Speaker: number; Brand: number; Inspiration: number };
   include_stories_in_mix: boolean;
   story_rule_enabled: boolean;
@@ -108,6 +120,7 @@ export interface Workspace {
   cycles: CycleRow[];
   templates: TemplateRow[];
   steps: StepRow[];
+  hashtagSets: HashtagSetRow[];
   allowed: AllowedEmailRow[];
   settings: Settings;
   /** Local demo mode: edits are not saved. */

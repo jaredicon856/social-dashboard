@@ -5,11 +5,13 @@ import { redirect } from "next/navigation";
 import { FIXTURES } from "./fixtures-flag";
 import { createClient } from "./supabase/server";
 import {
-  applyStoryRule, canTransition, generateCastCycle, generateCohortReveals, moveByHand, onEdit, preSubmitCheck, resetToTemplate,
+  STATUS_ORDER, applyStoryRule, generateCastCycle, generateCohortReveals, moveByHand, onEdit, resetToTemplate,
   rescheduleCycle, type EditedField, type Platform, type Status,
 } from "./scheduling";
+import { runCheck } from "./check";
+import type { Labels } from "./labels";
 import { toEngineStep, timeFor } from "./seed/build";
-import type { CycleRow, PlatformRow, PostRow, StepRow } from "./types";
+import type { CycleRow, EditLogRow, HashtagSetRow, PlatformRow, PostRow, StatusLogRow, StepRow } from "./types";
 import { DEFAULT_SETTINGS } from "./data";
 
 export interface Result { ok: boolean; error?: string; failures?: { id: string; title: string; messages: string[] }[]; id?: string }
@@ -23,6 +25,10 @@ async function guard<T>(fn: () => Promise<T>): Promise<T | Result> {
   try { return await fn(); } catch (e) { return fail(e instanceof Error ? e.message : "Something went wrong."); }
 }
 const refresh = () => revalidatePath("/", "layout");
+async function whoAmI(sb: Awaited<ReturnType<typeof db>>) {
+  const { data } = await sb.auth.getClaims();
+  return String(data?.claims?.email ?? "").toLowerCase();
+}
 
 /** Re-run the Story rule across the whole schedule after any date or setting change. */
 async function recomputePlacements(sb: Awaited<ReturnType<typeof db>>) {
@@ -51,33 +57,63 @@ export async function signOut() {
 
 /* ---------- status and approval ---------- */
 
+const TASK_STATUSES: Status[] = ["Idea", "In progress", "Done"];
+
+/** Move posts to any status. Moving forward past "Ready for approval" runs the SOP 02 check first, so nothing skips it. */
 export async function transition(ids: string[], to: Status): Promise<Result> {
   return (await guard(async () => {
     const sb = await db();
     const { data: posts } = await sb.from("social_posts").select("*").in("id", ids);
+    const [{ data: sets }, { data: dflt }, { data: st }] = await Promise.all([
+      sb.from("social_hashtag_sets").select("*"),
+      sb.from("social_settings").select("value").eq("key", "default_hashtag_set_id").maybeSingle(),
+      sb.from("social_settings").select("value").eq("key", "standing_tags").maybeSingle(),
+    ]);
     const failures: NonNullable<Result["failures"]> = [];
     const okIds: string[] = [];
+    const rfa = STATUS_ORDER.indexOf("Ready for approval");
     for (const p of (posts ?? []) as PostRow[]) {
-      if (p.item_kind === "task" && to === "Done") { okIds.push(p.id); continue; }
-      if (!canTransition(p.status, to)) { failures.push({ id: p.id, title: p.title, messages: [`Can't go from ${p.status} to ${to}.`] }); continue; }
-      if (to === "Ready for approval") {
-        const [{ data: pl }, { data: media }, { data: st }] = await Promise.all([
+      if (p.item_kind === "task") {
+        if (TASK_STATUSES.includes(to)) okIds.push(p.id);
+        else failures.push({ id: p.id, title: p.title, messages: [`A task can only be Idea, In progress or Done.`] });
+        continue;
+      }
+      if (p.status === to) { failures.push({ id: p.id, title: p.title, messages: [`Already ${to}.`] }); continue; }
+      const from = STATUS_ORDER.indexOf(p.status);
+      const dest = STATUS_ORDER.indexOf(to);
+      const crossesCheck = from < rfa && dest >= rfa;
+      if (crossesCheck) {
+        const [{ data: pl }, { data: media }] = await Promise.all([
           sb.from("social_post_platforms").select("*").eq("post_id", p.id),
           sb.from("social_media").select("kind").eq("post_id", p.id),
-          sb.from("social_settings").select("value").eq("key", "standing_tags").maybeSingle(),
         ]);
-        const check = preSubmitCheck({
-          platforms: ((pl ?? []) as PlatformRow[]).map((x) => ({ platform: x.platform, format: x.format, caption: x.caption, ytTitle: x.yt_title })),
-          tags: p.tags, requiredTags: (st?.value as string[]) ?? [], hashtags: ["ok"], media: (media ?? []) as { kind: "image" }[],
-          hook: p.hook, cta: p.cta, isCollab: p.collaborators.length > 0, collaborators: p.collaborators,
+        const check = runCheck({
+          post: p, platforms: (pl ?? []) as PlatformRow[], media: (media ?? []) as { kind: "image" }[],
+          standingTags: (st?.value as string[]) ?? [], hashtagSets: (sets ?? []) as HashtagSetRow[], defaultSetId: (dflt?.value as string | null) ?? null,
         });
         if (!check.ok) { failures.push({ id: p.id, title: p.title, messages: check.failures.map((f) => f.message) }); continue; }
       }
       okIds.push(p.id);
     }
-    if (okIds.length) await sb.from("social_posts").update({ status: to }).in("id", okIds);
+    if (okIds.length) {
+      const { error } = await sb.from("social_posts").update({ status: to }).in("id", okIds);
+      if (error) return fail(error.message);
+    }
     refresh();
     return { ok: failures.length === 0, failures, error: failures.length ? `${failures.length} not moved.` : undefined } as Result;
+  })) as Result;
+}
+
+/** Send posts back with a reason. The reason is required and shows on the post for the planner. */
+export async function rejectPosts(ids: string[], reason: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    if (!reason.trim()) return fail("Give a reason so the planner knows what to fix.");
+    const { data, error } = await sb.rpc("social_reject_posts", { ids, reason: reason.trim() });
+    if (error) return fail(error.message);
+    if (!data) return fail("Only posts that are waiting for approval or approved can be rejected.");
+    refresh();
+    return { ok: true } as Result;
   })) as Result;
 }
 
@@ -127,7 +163,9 @@ export async function resetPost(id: string): Promise<Result> {
 export interface PostPatch {
   title?: string; scheduled_date?: string; scheduled_time?: string | null; hook?: string | null; cta?: string | null;
   notes?: string | null; owner_text?: string | null; tags?: string[]; collaborators?: string[]; live_url?: string | null;
-  captions?: Record<string, { caption?: string | null; yt_title?: string | null; yt_description?: string | null }>;
+  mix?: string | null; goal?: string | null; placement?: "Feed" | "Story" | "Reshare" | null; post_type?: string | null; phase?: string | null;
+  hashtag_set_id?: string | null; source_footage?: string | null; sop_ref?: string | null; manual_post?: boolean;
+  captions?: Record<string, { caption?: string | null; yt_title?: string | null; yt_description?: string | null; yt_playlist?: string | null; yt_tags?: string[] | null }>;
 }
 
 export async function savePost(id: string, patch: PostPatch): Promise<Result> {
@@ -135,23 +173,57 @@ export async function savePost(id: string, patch: PostPatch): Promise<Result> {
     const sb = await db();
     const { data: cur } = await sb.from("social_posts").select("*").eq("id", id).single();
     if (!cur) return fail("Post not found.");
-    const { captions, ...fields } = patch;
+    const { captions, placement, ...fields } = patch;
     const changed: EditedField[] = [];
     if (fields.scheduled_date && fields.scheduled_date !== cur.scheduled_date) changed.push("date");
     if (fields.tags && fields.tags.join() !== cur.tags.join()) changed.push("tags");
     if (captions) {
-      const { data: pl } = await sb.from("social_post_platforms").select("id,caption").eq("post_id", id);
-      for (const r of pl ?? []) if (captions[r.id] && (captions[r.id].caption ?? "") !== (r.caption ?? "")) changed.push("caption");
-      await Promise.all(Object.entries(captions).map(([rid, c]) => sb.from("social_post_platforms").update(c).eq("id", rid)));
+      const { data: pl } = await sb.from("social_post_platforms").select("id,caption,yt_title,yt_description").eq("post_id", id);
+      for (const r of pl ?? []) {
+        const c = captions[r.id];
+        if (c && ((c.caption ?? "") !== (r.caption ?? "") || (c.yt_title ?? "") !== (r.yt_title ?? "") || (c.yt_description ?? "") !== (r.yt_description ?? ""))) changed.push("caption");
+      }
+      const results = await Promise.all(Object.entries(captions).map(([rid, c]) => sb.from("social_post_platforms").update(c).eq("id", rid).eq("post_id", id)));
+      const bad = results.find((r) => r.error);
+      if (bad?.error) return fail(bad.error.message);
     }
     const edit = onEdit(cur.status, changed);
     const update: Record<string, unknown> = { ...fields, status: edit.status };
+    if (placement && placement !== cur.base_placement) {
+      update.base_placement = placement; update.placement = placement; update.placement_auto_moved = false;
+    }
     if (fields.scheduled_date && fields.scheduled_date !== cur.scheduled_date) update.date_locked = true;
     const { error } = await sb.from("social_posts").update(update).eq("id", id);
     if (error) return fail(error.message);
-    if (changed.includes("date")) await recomputePlacements(sb);
+    if (changed.includes("date") || update.base_placement) await recomputePlacements(sb);
     refresh();
     return { ok: true, error: edit.status !== cur.status ? "Edited, so it went back to Ready for approval." : undefined } as Result;
+  })) as Result;
+}
+
+/** Add or remove the platforms a post goes to. New ones start with an empty caption. */
+export async function setPostPlatforms(postId: string, platforms: Platform[]): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { data: cur } = await sb.from("social_post_platforms").select("id,platform").eq("post_id", postId);
+    const have = new Set((cur ?? []).map((r) => r.platform));
+    const add = platforms.filter((p) => !have.has(p));
+    const drop = (cur ?? []).filter((r) => !platforms.includes(r.platform as Platform)).map((r) => r.id);
+    if (drop.length) {
+      const { error } = await sb.from("social_post_platforms").delete().in("id", drop);
+      if (error) return fail(error.message);
+    }
+    if (add.length) {
+      const { error } = await sb.from("social_post_platforms").insert(add.map((platform) => ({ post_id: postId, platform })));
+      if (error) return fail(error.message);
+    }
+    if (add.length || drop.length) {
+      const { data: p } = await sb.from("social_posts").select("status").eq("id", postId).single();
+      const edit = onEdit(p?.status as Status, ["caption"]);
+      if (edit.status !== p?.status) await sb.from("social_posts").update({ status: edit.status }).eq("id", postId);
+    }
+    refresh();
+    return { ok: true } as Result;
   })) as Result;
 }
 
@@ -231,17 +303,49 @@ export async function setEpisodeDate(castId: string, date: string): Promise<Resu
 
 /* ---------- media ---------- */
 
-export async function attachMedia(postId: string, input: { path?: string; url?: string; kind: "image" | "video" | "cover" | "other"; mime?: string }): Promise<Result> {
+export async function attachMedia(postId: string, input: { path?: string; url?: string; kind: "image" | "video" | "cover" | "other"; mime?: string; bytes?: number }): Promise<Result> {
   return (await guard(async () => {
     const sb = await db();
+    if (!input.path && !input.url?.trim()) return fail("Add a file or a link.");
+    if (input.url && !/^https?:\/\//i.test(input.url.trim())) return fail("The link needs to start with https://");
     const { data: p } = await sb.from("social_posts").select("status").eq("id", postId).single();
-    const { error } = await sb.from("social_media").insert({ post_id: postId, storage_path: input.path ?? null, drive_url: input.url ?? null, kind: input.kind, mime: input.mime ?? null });
+    const { error } = await sb.from("social_media").insert({
+      post_id: postId, storage_path: input.path ?? null, drive_url: input.url?.trim() ?? null, kind: input.kind, mime: input.mime ?? null,
+      bytes: input.bytes ?? null, uploaded_by: await whoAmI(sb),
+    });
     if (error) return fail(error.message);
     const edit = onEdit(p?.status as Status, ["media"]);
     if (edit.status !== p?.status) await sb.from("social_posts").update({ status: edit.status }).eq("id", postId);
     refresh();
     return { ok: true } as Result;
   })) as Result;
+}
+
+export async function removeMedia(id: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { data: m } = await sb.from("social_media").select("post_id,storage_path").eq("id", id).single();
+    if (!m) return fail("File not found.");
+    if (m.storage_path) await sb.storage.from("social_media").remove([m.storage_path]);
+    const { error } = await sb.from("social_media").delete().eq("id", id);
+    if (error) return fail(error.message);
+    const { data: p } = await sb.from("social_posts").select("status").eq("id", m.post_id).single();
+    const edit = onEdit(p?.status as Status, ["media"]);
+    if (edit.status !== p?.status) await sb.from("social_posts").update({ status: edit.status }).eq("id", m.post_id);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+/** Status and edit history for one post, newest first. */
+export async function postHistory(postId: string): Promise<{ status: StatusLogRow[]; edits: EditLogRow[] }> {
+  if (FIXTURES) return { status: [], edits: [] };
+  const sb = await createClient();
+  const [s, e] = await Promise.all([
+    sb.from("social_status_log").select("*").eq("post_id", postId).order("id", { ascending: false }).limit(60),
+    sb.from("social_edit_log").select("*").eq("entity_id", postId).order("id", { ascending: false }).limit(80),
+  ]);
+  return { status: (s.data ?? []) as StatusLogRow[], edits: (e.data ?? []) as EditLogRow[] };
 }
 
 export async function signedUrl(path: string): Promise<string | null> {
@@ -255,7 +359,8 @@ export async function signedUrl(path: string): Promise<string | null> {
 export async function updateSetting(key: keyof typeof DEFAULT_SETTINGS, value: unknown): Promise<Result> {
   return (await guard(async () => {
     const sb = await db();
-    const { error } = await sb.from("social_settings").upsert({ key, value });
+    // An empty value clears the setting, so the app falls back to its default.
+    const { error } = value === null ? await sb.from("social_settings").delete().eq("key", key) : await sb.from("social_settings").upsert({ key, value });
     if (error) return fail(error.message);
     if (key === "story_rule_enabled") await recomputePlacements(sb);
     refresh();
@@ -544,4 +649,125 @@ export async function deleteTemplate(id: string): Promise<Result> {
     refresh();
     return { ok: true } as Result;
   })) as Result;
+}
+
+/* ---------- edit anything after it is created ---------- */
+
+export interface CastPatch { name?: string; business?: string | null; season_id?: string | null; cohort_id?: string | null; handles?: Record<string, string> }
+
+/** Edit a cast member. A new name also updates the titles of their posts. */
+export async function updateCast(id: string, patch: CastPatch): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { data: cur } = await sb.from("social_cast_members").select("name,season_id").eq("id", id).single();
+    if (!cur) return fail("Cast member not found.");
+    const name = patch.name?.trim();
+    if (patch.name !== undefined && !name) return fail("A cast member needs a name.");
+    if (patch.cohort_id) {
+      const { data: c } = await sb.from("social_cohorts").select("season_id").eq("id", patch.cohort_id).single();
+      if (!c) return fail("Cohort not found.");
+      if ((patch.season_id ?? cur.season_id) !== c.season_id) return fail("That cohort belongs to a different season.");
+    }
+    const handles = patch.handles && Object.fromEntries(Object.entries(patch.handles).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+    const update: Record<string, unknown> = {};
+    if (name) update.name = name;
+    if (patch.business !== undefined) update.business = patch.business?.trim() || null;
+    if (patch.season_id !== undefined) update.season_id = patch.season_id || null;
+    if (patch.cohort_id !== undefined) update.cohort_id = patch.cohort_id || null;
+    if (handles) update.handles = handles;
+    const { error } = await sb.from("social_cast_members").update(update).eq("id", id);
+    if (error) return fail(error.message);
+    if (name && name !== cur.name) {
+      const { data: titled } = await sb.from("social_posts").select("id,title").eq("cast_member_id", id);
+      await Promise.all((titled ?? []).filter((p) => p.title.includes(cur.name))
+        .map((p) => sb.from("social_posts").update({ title: p.title.split(cur.name).join(name) }).eq("id", p.id)));
+    }
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+/** Reassign the owner, or move the date, of many posts at once. */
+export async function bulkEdit(ids: string[], change: { owner?: string; date?: string }): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    if (!ids.length) return fail("Select at least one post.");
+    if (change.owner === undefined && !change.date) return fail("Nothing to change.");
+    const { data: posts } = await sb.from("social_posts").select("id,status,scheduled_date").in("id", ids);
+    const results = await Promise.all((posts ?? []).map((p) => {
+      const dateChanged = !!change.date && change.date !== p.scheduled_date;
+      const update: Record<string, unknown> = {};
+      if (change.owner !== undefined) update.owner_text = change.owner.trim() || null;
+      if (dateChanged) Object.assign(update, moveByHand(change.date as string));
+      update.status = onEdit(p.status, dateChanged ? ["date"] : []).status;
+      return sb.from("social_posts").update(update).eq("id", p.id);
+    }));
+    const bad = results.find((r) => r.error);
+    if (bad?.error) return fail(bad.error.message);
+    if (change.date) await recomputePlacements(sb);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+/** Hashtag sets live in Settings. A post picks one, or falls back to the default. */
+export async function saveHashtagSet(input: { id?: string; name: string; tags: string[] }): Promise<Result & { set?: HashtagSetRow }> {
+  return (await guard(async () => {
+    const sb = await db();
+    const name = input.name.trim();
+    if (!name) return fail("Name the set.");
+    const tags = [...new Set(input.tags.map((t) => t.trim().replace(/^#*/, "#")).filter((t) => t.length > 1))];
+    if (!tags.length) return fail("Add at least one hashtag.");
+    const q = input.id ? sb.from("social_hashtag_sets").update({ name, tags }).eq("id", input.id) : sb.from("social_hashtag_sets").insert({ name, tags });
+    const { data, error } = await q.select("*").single();
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true, id: data.id, set: data as HashtagSetRow };
+  })) as Result & { set?: HashtagSetRow };
+}
+
+export async function deleteHashtagSet(id: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { error } = await sb.from("social_hashtag_sets").delete().eq("id", id);
+    if (error) return fail(error.message);
+    const { data: d } = await sb.from("social_settings").select("value").eq("key", "default_hashtag_set_id").maybeSingle();
+    if (d?.value === id) await sb.from("social_settings").delete().eq("key", "default_hashtag_set_id");
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+/** Rename a phase everywhere it is used, so plans, templates and the Settings list stay in step. */
+export async function renamePhase(from: string, to: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const name = to.trim();
+    if (!name) return fail("Name the phase.");
+    if (name === from) return { ok: true } as Result;
+    const [a, b] = await Promise.all([
+      sb.from("social_template_steps").update({ phase: name }).eq("phase", from),
+      sb.from("social_posts").update({ phase: name }).eq("phase", from),
+    ]);
+    if (a.error || b.error) return fail((a.error ?? b.error)!.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+export async function saveLabels(labels: Labels): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { mergeLabels } = await import("./labels");
+    const clean = mergeLabels(labels);
+    const { error } = await sb.from("social_settings").upsert({ key: "labels", value: clean });
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+/** A cohort's start date drives its reveal schedule, so changing it rebuilds the reveals that haven't been touched. */
+export async function setCohortStart(id: string, date: string): Promise<Result> {
+  return rebuildReveals(id, date);
 }

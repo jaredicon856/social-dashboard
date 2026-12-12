@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { loadWorkspace } from "@/lib/data";
 import { diffDays } from "@/lib/scheduling";
-import { fmtDate, todayIso } from "@/lib/ui";
+import { cohortLabel, fmtDate, todayIso } from "@/lib/ui";
 import { AddCohort, AddSeason } from "@/components/SeasonTools";
 import { ManageItem } from "@/components/ManageItem";
 import { Empty, PageHeader } from "@/components/ui";
@@ -35,7 +35,7 @@ export default async function SeasonsPage() {
                         <Link href={`/seasons/${c.id}`} className="group block rounded-[var(--radius)] border border-line bg-surface p-5 hover:border-accent/40 active:scale-[.995] transition">
                           <div className="flex items-start gap-4">
                             <div className="flex-1 min-w-0">
-                              <h3 className="font-semibold text-lg">{c.name}</h3>
+                              <h3 className="font-semibold text-lg">{cohortLabel(s, c)}</h3>
                               <p className="text-sm text-muted mt-0.5">{c.start_date ? `Starts ${fmtDate(c.start_date, { weekday: "short", month: "long", day: "numeric", year: "numeric" })}` : "No start date yet"}</p>
                               {c.start_date && !c.start_date_confirmed && <span className="mt-2 inline-block rounded-full bg-sun-soft px-2.5 py-0.5 text-[11px] font-semibold text-[#7a5200]">Date not confirmed</span>}
                             </div>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { loadWorkspace } from "@/lib/data";
 import { diffDays } from "@/lib/scheduling";
-import { fmtDate, todayIso } from "@/lib/ui";
+import { cohortLabel, fmtDate, todayIso } from "@/lib/ui";
 import { AddCast } from "@/components/AddCast";
 import { Empty, PageHeader } from "@/components/ui";
 
@@ -25,7 +25,7 @@ export default async function CastPage() {
             {cohorts.map(({ cohort, members }) => (
               <div key={cohort.id} className="mb-5">
                 <p className="text-[11px] font-bold uppercase tracking-[.12em] text-muted mb-2">
-                  {cohort.name}{cohort.start_date ? ` · starts ${fmtDate(cohort.start_date, { month: "short", day: "numeric", year: "numeric" })}` : ""}
+                  {cohortLabel(season, cohort)}{cohort.start_date ? ` · starts ${fmtDate(cohort.start_date, { month: "short", day: "numeric", year: "numeric" })}` : ""}
                   {cohort.start_date && !cohort.start_date_confirmed && <span className="ml-2 normal-case tracking-normal font-semibold text-[#8a5a05]">not confirmed</span>}
                 </p>
                 {members.length === 0 ? <Empty title="No cast members yet">{cohort.start_date ? "Their reveal posts are already on the calendar." : "Add someone to begin."}</Empty> : <Grid members={members} w={w} today={today} />}

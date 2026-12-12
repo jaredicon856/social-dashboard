@@ -36,6 +36,13 @@ export const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
   Done: { bg: "#ebe2d6", fg: "#4f4538" },
 };
 
+/** One format for a cohort everywhere: "Season 2, Cohort 2". Rename the season or cohort and every screen follows. */
+export function cohortLabel(season: { name: string } | undefined | null, cohort: { name: string } | undefined | null) {
+  if (!cohort) return season?.name ?? "";
+  if (!season || cohort.name.toLowerCase().startsWith(season.name.toLowerCase())) return cohort.name;
+  return `${season.name}, ${cohort.name}`;
+}
+
 export const PLATFORM_LABEL: Record<string, string> = { instagram: "IG", facebook: "FB", youtube: "YT", linkedin: "LI" };
 
 export function fmtDate(d: string, opts: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" }) {

@@ -12,6 +12,7 @@ import { KIND_META, fmtDate, fmtTime, type Kind } from "@/lib/ui";
 import { useOpenPost } from "./OpenPost";
 import { CreatePost } from "./CreatePost";
 import { KindDot, Platforms, StatusBadge, btn, field } from "./ui";
+import { useLabels } from "./LabelsContext";
 
 export interface CalPost {
   id: string; title: string; date: string; time: string | null; kind: Kind; status: string; castId: string | null; platforms: string[]; locked: boolean;
@@ -23,6 +24,7 @@ const KINDS = Object.keys(KIND_META) as Kind[];
 export function CalendarView({ posts, cast, today, readOnly }: { posts: CalPost[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean }) {
   const ref = useRef<FullCalendar>(null);
   const open = useOpenPost();
+  const labels = useLabels();
   const [view, setView] = useState<"dayGridMonth" | "timeGridWeek">("dayGridMonth");
   const [title, setTitle] = useState("");
   const [desktop, setDesktop] = useState(true);
@@ -69,7 +71,7 @@ export function CalendarView({ posts, cast, today, readOnly }: { posts: CalPost[
         {KINDS.map((k) => (
           <button key={k} aria-pressed={!off.has(k)} onClick={() => setOff((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; })}
             className={clsx("shrink-0 h-9 rounded-full px-3.5 text-[13px] font-semibold border inline-flex items-center gap-2 transition", off.has(k) ? "bg-transparent border-line text-muted/70 line-through" : "bg-surface border-line")}>
-            <KindDot kind={k} /> {KIND_META[k].label}
+            <KindDot kind={k} /> {labels.kinds[k].label}
           </button>
         ))}
         <select aria-label="Cast member" value={castId} onChange={(e) => setCastId(e.target.value)} className={clsx(field, "!w-auto !py-1.5 h-9 !text-[13px] shrink-0")}>
@@ -140,7 +142,7 @@ export function CalendarView({ posts, cast, today, readOnly }: { posts: CalPost[
                   <button onClick={() => open(p.id)} className="w-full text-left rounded-2xl bg-surface border border-line p-3.5 flex gap-3 active:scale-[.995]">
                     <span className="w-1 rounded-full self-stretch" style={{ background: KIND_META[p.kind].color }} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: KIND_META[p.kind].color }}>{fmtTime(p.time)} · {KIND_META[p.kind].label}</span>
+                      <span className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: KIND_META[p.kind].color }}>{fmtTime(p.time)} · {labels.kinds[p.kind].label}</span>
                       <span className="block font-semibold leading-snug mt-0.5">{short(p.title)}</span>
                       <span className="mt-1.5 flex items-center gap-2"><Platforms list={p.platforms} /></span>
                     </span>

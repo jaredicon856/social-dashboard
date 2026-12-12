@@ -9,11 +9,13 @@ import { fmtDate } from "@/lib/ui";
 import type { StepRow, TemplateRow } from "@/lib/types";
 import { Platforms, btn, field } from "./ui";
 import { StepEditor } from "./StepEditor";
+import { useLabels } from "./LabelsContext";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const PHASE_COLOR: Record<string, string> = { Prep: "#9bb9b6", Approve: "#c9a227", "Pre-episode / Press": "var(--t-speaker)", Episode: "var(--t-reveal)", "Post-episode": "#7aa7a3", Upsell: "#8c867a", Review: "#8c867a" };
 
 export function TemplateEditor({ template, steps, readOnly }: { template: TemplateRow; steps: StepRow[]; readOnly: boolean }) {
+  const labels = useLabels();
+  const phaseColor = Object.fromEntries(labels.phases.map((p) => [p.name, p.color]));
   const [editing, setEditing] = useState<{ step: StepRow | null; weekday?: number } | null>(null);
   const [anchor, setAnchor] = useState("");
   const organic = template.kind === "organic_week";
@@ -41,7 +43,7 @@ export function TemplateEditor({ template, steps, readOnly }: { template: Templa
                   {day.map((s) => (
                     <button key={s.id} onClick={() => setEditing({ step: s })} className="w-full text-left rounded-xl p-2.5 bg-surface2 border border-line hover:border-accent/50">
                       <span className="block text-[13px] font-semibold leading-snug">{s.post_type}</span>
-                      <span className="block text-[11px] text-muted mt-0.5">{s.placement} · {s.mix}</span>
+                      <span className="block text-[11px] text-muted mt-0.5">{labels.placement[s.placement as keyof typeof labels.placement] ?? s.placement} · {labels.mix[s.mix as keyof typeof labels.mix] ?? s.mix}</span>
                       <span className="mt-1.5 block"><Platforms list={s.platforms} /></span>
                     </button>
                   ))}
@@ -58,7 +60,7 @@ export function TemplateEditor({ template, steps, readOnly }: { template: Templa
       ) : (
         <ol className="relative space-y-2 pl-1">
           {sorted.map((s) => {
-            const color = s.item_kind === "task" ? "var(--t-task)" : PHASE_COLOR[s.phase ?? ""] ?? "var(--accent)";
+            const color = s.item_kind === "task" ? labels.kinds.task.color : phaseColor[s.phase ?? ""] ?? "var(--accent)";
             return (
               <li key={s.id}>
                 <button onClick={() => setEditing({ step: s })} className="w-full text-left flex gap-3.5 rounded-2xl border border-line bg-surface p-3.5 hover:border-accent/50 active:scale-[.995] transition">
@@ -69,7 +71,7 @@ export function TemplateEditor({ template, steps, readOnly }: { template: Templa
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2 mb-1">
-                      <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white" style={{ background: color }}>{s.item_kind === "task" ? "Task" : s.post_type ?? "Post"}</span>
+                      <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white" style={{ background: color }}>{s.item_kind === "task" ? labels.kinds.task.label : s.post_type ?? "Post"}</span>
                       {s.phase && <span className="text-[11px] text-muted">{s.phase}</span>}
                       {s.optional && <span className="text-[11px] font-semibold text-[#8a5a05]">optional</span>}
                       {s.repeat_per_member && <span className="text-[11px] font-semibold text-accent">per cast member</span>}

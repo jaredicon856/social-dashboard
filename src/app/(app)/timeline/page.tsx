@@ -48,7 +48,7 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
   }
   (["organic", "story", "reshare"] as Kind[]).forEach((k) => {
     const ps = w.posts.filter((p) => kindOf(p, kinds) === k && p.scheduled_date >= start && p.scheduled_date <= end);
-    if (ps.length) rows.push({ key: k, label: KIND_META[k].label, sub: "Weekly rhythm", dots: ps.map((p) => ({ date: p.scheduled_date, color: KIND_META[k].color })) });
+    if (ps.length) rows.push({ key: k, label: w.settings.labels.kinds[k].label, sub: "Weekly rhythm", dots: ps.map((p) => ({ date: p.scheduled_date, color: KIND_META[k].color })) });
   });
 
   const todayPct = pct(today) + 50 / total;

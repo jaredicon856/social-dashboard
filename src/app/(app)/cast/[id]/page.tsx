@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, Circle, CircleCheck, ListChecks, ChevronRight } from "lucide-react";
 import { loadWorkspace } from "@/lib/data";
 import { diffDays } from "@/lib/scheduling";
-import { cycleKinds, fmtDate, fmtTime, kindOf, todayIso } from "@/lib/ui";
+import { cohortLabel, cycleKinds, fmtDate, fmtTime, kindOf, todayIso } from "@/lib/ui";
 import { OpenPost } from "@/components/OpenPost";
 import { EpisodeDate } from "@/components/EpisodeDate";
+import { EditCast } from "@/components/EditCast";
 import { NewPostButton } from "@/components/CreatePost";
 import { Card, KindDot, Platforms, StatusBadge } from "@/components/ui";
 
@@ -19,6 +20,7 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
   const today = todayIso();
   const kinds = cycleKinds(w);
   const season = w.seasons.find((s) => s.id === m.season_id);
+  const cohort = w.cohorts.find((c) => c.id === m.cohort_id);
   const mine = w.posts.filter((p) => p.cast_member_id === m.id).sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date));
   const phases = [...new Set([...ORDER, ...mine.map((p) => p.phase ?? "Other")])].filter((ph) => mine.some((p) => (p.phase ?? "Other") === ph));
   const days = m.episode_date ? diffDays(m.episode_date, today) : null;
@@ -29,7 +31,7 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
     <div className="space-y-6">
       <Link href="/cast" className="inline-flex items-center gap-1 text-sm font-semibold text-muted"><ChevronLeft size={16} /> Cast</Link>
       <Card className="brand-grad text-white border-0 p-5 md:p-7">
-        <p className="text-[11px] font-bold uppercase tracking-[.14em] text-white/70">{season?.name ?? "Cast member"}{m.business ? ` · ${m.business}` : ""}</p>
+        <p className="text-[11px] font-bold uppercase tracking-[.14em] text-white/70">{cohort ? cohortLabel(season, cohort) : season?.name ?? "Cast member"}{m.business ? ` · ${m.business}` : ""}</p>
         <h1 className="display text-[34px] md:text-[44px] font-semibold leading-tight">{m.name}</h1>
         <div className="mt-3 flex flex-wrap items-end gap-x-8 gap-y-2">
           <div>
@@ -40,7 +42,11 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
           {days !== null && <div><p className="text-white/70 text-xs font-semibold uppercase tracking-wider">{days >= 0 ? "Countdown" : "Released"}</p><p className="display text-2xl font-semibold">{Math.abs(days)} days {days >= 0 ? "to go" : "ago"}</p></div>}
           <div><p className="text-white/70 text-xs font-semibold uppercase tracking-wider">Posts live</p><p className="display text-2xl font-semibold">{posts.filter((p) => isDone(p.status)).length} / {posts.length}</p></div>
         </div>
-        {m.episode_date && <EpisodeDate castId={m.id} date={m.episode_date} readOnly={w.readOnly} />}
+        <div className="flex flex-wrap items-center gap-x-3">
+          {m.episode_date && <EpisodeDate castId={m.id} date={m.episode_date} readOnly={w.readOnly} />}
+          <div className="mt-3"><EditCast member={m} seasons={w.seasons} cohorts={w.cohorts} readOnly={w.readOnly} /></div>
+        </div>
+        {Object.values(m.handles ?? {}).some(Boolean) && <p className="mt-3 text-sm text-white/80">{Object.values(m.handles).filter(Boolean).join("  ·  ")}</p>}
       </Card>
 
       <div className="flex items-center justify-between">

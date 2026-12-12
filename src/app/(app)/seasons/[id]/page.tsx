@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, Circle, CircleCheck, ChevronRight } from "lucide-react";
 import { loadWorkspace } from "@/lib/data";
 import { diffDays } from "@/lib/scheduling";
-import { fmtDate, fmtTime, todayIso } from "@/lib/ui";
+import { cohortLabel, fmtDate, fmtTime, todayIso } from "@/lib/ui";
 import { CohortControls } from "@/components/SeasonTools";
 import { ManageItem } from "@/components/ManageItem";
 import { OpenPost } from "@/components/OpenPost";
@@ -29,7 +29,7 @@ export default async function CohortPage({ params }: { params: Promise<{ id: str
       </div>
       <Card className="brand-grad text-white border-0 p-5 md:p-7">
         <p className="text-[11px] font-bold uppercase tracking-[.14em] text-white/70">{season?.name}</p>
-        <h1 className="display text-[34px] md:text-[44px] font-semibold leading-tight">{c.name}</h1>
+        <h1 className="display text-[34px] md:text-[44px] font-semibold leading-tight">{cohortLabel(season, c)}</h1>
         <div className="mt-3 flex flex-wrap gap-x-8 gap-y-2">
           <div><p className="text-white/70 text-xs font-semibold uppercase tracking-wider">Starts</p><p className="display text-2xl font-semibold">{c.start_date ? fmtDate(c.start_date, { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : "Not set"}</p></div>
           {days !== null && <div><p className="text-white/70 text-xs font-semibold uppercase tracking-wider">{days >= 0 ? "Countdown" : "Started"}</p><p className="display text-2xl font-semibold">{Math.abs(days)} days {days >= 0 ? "to go" : "ago"}</p></div>}
