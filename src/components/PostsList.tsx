@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import clsx from "clsx";
-import { Check, Download, Search, ThumbsDown, X } from "lucide-react";
-import { bulkEdit, rejectPosts, transition } from "@/lib/actions";
+import { Check, Download, Search, ThumbsDown, Trash2, X } from "lucide-react";
+import { bulkEdit, deletePosts, rejectPosts, transition } from "@/lib/actions";
 import { addDays, type Status } from "@/lib/scheduling";
 import { fmtDate, fmtTime, type Kind } from "@/lib/ui";
 import { useLabels } from "./LabelsContext";
@@ -33,6 +33,7 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
   const [sort, setSort] = useState<"date" | "status" | "cast" | "owner">("date");
   const [bulk, setBulk] = useState<null | "reject" | "owner" | "date">(null);
   const [bulkVal, setBulkVal] = useState("");
+  const [confirmDel, setConfirmDel] = useState(false);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ text: string; list?: string[] } | null>(null);
   // A confirmation fades on its own. Lists of problems stay until dismissed.
@@ -64,6 +65,14 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
   const run = (to: Status) => start(async () => {
     const r = await transition([...sel], to);
     setMsg(r.ok ? { text: `Moved ${sel.size} to ${to}.` } : { text: r.error ?? "Some posts didn't move.", list: r.failures?.flatMap((f) => f.messages.map((m) => `${short(f.title)}: ${m}`)) });
+    if (r.ok) setSel(new Set());
+  });
+
+  const removeSelected = () => start(async () => {
+    const n = sel.size;
+    const r = await deletePosts([...sel]);
+    setConfirmDel(false);
+    setMsg(r.ok ? { text: `Deleted ${n} post${n === 1 ? "" : "s"}.` } : { text: r.error ?? "Couldn't delete." });
     if (r.ok) setSel(new Set());
   });
 
@@ -170,7 +179,14 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
             <button disabled={pending} onClick={() => setBulk("reject")} className="h-10 rounded-xl px-3.5 text-sm font-semibold bg-white/15 hover:bg-white/25 inline-flex items-center gap-1.5"><ThumbsDown size={15} /> Reject</button>
             <button disabled={pending} onClick={() => setBulk("owner")} className="h-10 rounded-xl px-3 text-sm font-semibold bg-white/15 hover:bg-white/25">Owner</button>
             <button disabled={pending} onClick={() => setBulk("date")} className="h-10 rounded-xl px-3 text-sm font-semibold bg-white/15 hover:bg-white/25">Date</button>
-            <button onClick={() => { setSel(new Set()); setBulk(null); }} className="h-10 rounded-xl px-3 text-sm text-white/70">Clear</button>
+            {confirmDel ? (
+              <span className="flex items-center gap-1.5">
+                <span className="text-sm">Delete {sel.size} for good?</span>
+                <button disabled={pending} onClick={removeSelected} className="h-10 rounded-xl bg-hot px-3.5 text-sm font-bold text-white">Delete</button>
+                <button onClick={() => setConfirmDel(false)} className="h-10 rounded-xl px-3 text-sm text-white/70">Keep</button>
+              </span>
+            ) : <button disabled={pending} onClick={() => setConfirmDel(true)} aria-label="Delete selected" className="h-10 rounded-xl px-3 text-sm font-semibold bg-white/15 hover:bg-white/25 inline-flex items-center"><Trash2 size={15} /></button>}
+            <button onClick={() => { setSel(new Set()); setBulk(null); setConfirmDel(false); }} className="h-10 rounded-xl px-3 text-sm text-white/70">Clear</button>
           </div>
         </div>
       )}

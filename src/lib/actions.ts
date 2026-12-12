@@ -113,6 +113,24 @@ export async function rejectPosts(ids: string[], reason: string): Promise<Result
   })) as Result;
 }
 
+/** Delete posts for good, with their files. Live posts stay: they are the record of what went out. Every delete is written to the activity log. */
+export async function deletePosts(ids: string[]): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    if (!ids.length) return fail("Pick a post first.");
+    const { data: posts } = await sb.from("social_posts").select("id,title,status").in("id", ids);
+    const live = (posts ?? []).filter((p) => p.status === "Live");
+    if (live.length) return fail(`${live.length === 1 ? `"${live[0].title}" is` : `${live.length} posts are`} Live, so it can't be deleted. Move it to Done instead.`);
+    const { data: files } = await sb.from("social_media").select("storage_path").in("post_id", ids);
+    const paths = (files ?? []).map((f) => f.storage_path).filter(Boolean) as string[];
+    if (paths.length) await sb.storage.from("social_media").remove(paths);
+    const { error } = await sb.from("social_posts").delete().in("id", ids);
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
 export async function approveWeek(from: string, to: string): Promise<Result> {
   return (await guard(async () => {
     const sb = await db();

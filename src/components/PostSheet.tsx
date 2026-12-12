@@ -4,8 +4,8 @@ import { useMemo, useState, useTransition, Suspense } from "react";
 import { closePost, useOpenPost, usePostId } from "./OpenPost";
 import * as Dialog from "@radix-ui/react-dialog";
 import clsx from "clsx";
-import { ArrowRight, Check, ChevronDown, Lock, RotateCcw, ThumbsDown, ThumbsUp, TriangleAlert, X } from "lucide-react";
-import { rejectPosts, resetPost, savePost, setPostPlatforms, transition } from "@/lib/actions";
+import { ArrowRight, Check, ChevronDown, Lock, RotateCcw, ThumbsDown, ThumbsUp, Trash2, TriangleAlert, X } from "lucide-react";
+import { deletePosts, rejectPosts, resetPost, savePost, setPostPlatforms, transition } from "@/lib/actions";
 import { STATUS_ORDER, findPlaceholders, type Platform, type Status } from "@/lib/scheduling";
 import { runCheck } from "@/lib/check";
 import { STATUS_STYLE } from "@/lib/ui";
@@ -138,6 +138,14 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
   });
 
   const say = (tone: "ok" | "bad", text: string, items?: string[]) => setMsg({ tone, text, list: items });
+
+  const [askDelete, setAskDelete] = useState(false);
+  function remove() {
+    start(async () => {
+      const r = await deletePosts([post.id]);
+      if (r.ok) closePost(); else { setAskDelete(false); say("bad", r.error ?? "Couldn't delete."); }
+    });
+  }
 
   function save() {
     start(async () => {
@@ -392,6 +400,17 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
               </label>
             </>}
             <label className="block"><span className="label">Notes</span><textarea rows={3} value={f.notes} onChange={set("notes")} disabled={readOnly} className={field} /></label>
+            {!readOnly && (
+              <div className="border-t border-line pt-4">
+                {askDelete ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm">Delete this {isTask ? "task" : "post"} and its files for good?</span>
+                    <button type="button" disabled={pending} onClick={remove} className="h-10 rounded-xl bg-hot px-4 text-sm font-bold text-white">Delete</button>
+                    <button type="button" onClick={() => setAskDelete(false)} className={btn.small}>Keep</button>
+                  </div>
+                ) : <button type="button" onClick={() => setAskDelete(true)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-hot hover:bg-hot/10"><Trash2 size={15} /> Delete {isTask ? "task" : "post"}</button>}
+              </div>
+            )}
           </section>
 
           {(post.source_footage || post.sop_ref) && (
