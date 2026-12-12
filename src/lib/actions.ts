@@ -11,6 +11,7 @@ import {
 import { runCheck } from "./check";
 import type { Labels } from "./labels";
 import { toEngineStep, timeFor } from "./seed/build";
+import { PLATFORM_NAME } from "./fieldNames";
 import type { CycleRow, EditLogRow, HashtagSetRow, PlatformRow, PostRow, StatusLogRow, StepRow } from "./types";
 import { DEFAULT_SETTINGS } from "./data";
 
@@ -876,8 +877,8 @@ export async function notifySlack(postId: string): Promise<Result> {
     }));
     const lines = [
       `*Time to post:* ${p.title}`,
-      `${p.scheduled_date}${p.scheduled_time ? ` at ${String(p.scheduled_time).slice(0, 5)} Central` : ""} · ${(pl ?? []).map((x) => x.platform).join(", ")}`,
-      ...(pl ?? []).map((x) => `*${x.platform}* caption:\n${x.caption ?? "(none)"}`),
+      `${p.scheduled_date}${p.scheduled_time ? ` at ${String(p.scheduled_time).slice(0, 5)} Central` : ""} · ${(pl ?? []).map((x) => PLATFORM_NAME[x.platform] ?? x.platform).join(", ")}`,
+      ...(pl ?? []).map((x) => `*${PLATFORM_NAME[x.platform] ?? x.platform}* caption:\n${x.caption ?? "(none)"}`),
       p.tags.length ? `*Tag:* ${p.tags.join(" ")}` : "",
       p.collaborators.length ? `*Collaborators:* ${p.collaborators.join(" ")}` : "",
       tags?.tags?.length ? `*Hashtags:* ${tags.tags.join(" ")}` : "",
