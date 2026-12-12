@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Check, CircleAlert, CircleCheck } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, Minus } from "lucide-react";
 import type { CheckFailure } from "@/lib/scheduling";
 import type { Labels } from "@/lib/labels";
 import { fmtDate, fmtTime } from "@/lib/ui";
@@ -17,7 +17,7 @@ export interface ReviewData {
   platforms: { id: string; platform: string; format: string | null; caption: string; yt_title: string }[];
 }
 
-type Group = { label: string; failures: CheckFailure[]; hidden?: boolean };
+type Group = { label: string; failures: CheckFailure[]; hidden?: boolean; neutral?: boolean };
 
 /** Group the SOP 02 failures so the reviewer sees a short checklist, not a pile of sentences. */
 function groups(failures: CheckFailure[], d: ReviewData): Group[] {
@@ -26,7 +26,7 @@ function groups(failures: CheckFailure[], d: ReviewData): Group[] {
   return [
     { label: "A caption for every platform", failures: by((f) => ["no_platform", "caption", "yt_title"].includes(f.code) || (f.code === "placeholder" && !isHookCta(f))) },
     { label: "Hook and call to action filled in", failures: by(isHookCta) },
-    { label: "Required tags on the post", failures: by((f) => f.code === "tag") },
+    { label: d.requiredTags.length ? "Required tags on the post" : "Required tags: none set up yet (add them in Settings)", failures: by((f) => f.code === "tag"), neutral: d.requiredTags.length === 0 },
     { label: "Hashtags added", failures: by((f) => f.code === "hashtags"), hidden: !d.hashtagsRequired },
     { label: "Media in the right shape, with a cover where needed", failures: by((f) => ["media", "media_shape", "cover"].includes(f.code)) },
     { label: "Collaborator set", failures: by((f) => f.code === "collab"), hidden: !d.isCollab },
@@ -98,8 +98,8 @@ export function ReviewPanel({ data, files, urlOf, failures, labels }: { data: Re
           {gs.map((g) => (
             <li key={g.label} className="text-sm">
               <p className="flex items-start gap-2">
-                {g.failures.length ? <CircleAlert size={16} className="mt-0.5 shrink-0 text-hot" /> : <Check size={16} className="mt-0.5 shrink-0 text-[#216a2c]" />}
-                <span className={g.failures.length ? "font-semibold" : ""}>{g.label}</span>
+                {g.failures.length ? <CircleAlert size={16} className="mt-0.5 shrink-0 text-hot" /> : g.neutral ? <Minus size={16} className="mt-0.5 shrink-0 text-muted" /> : <Check size={16} className="mt-0.5 shrink-0 text-[#216a2c]" />}
+                <span className={g.failures.length ? "font-semibold" : g.neutral ? "text-muted" : ""}>{g.label}</span>
               </p>
               {g.failures.length > 0 && <ul className="ml-6 mt-1 list-disc space-y-0.5 text-hot">{[...new Set(g.failures.map((f) => f.message))].map((m) => <li key={m}>{m}</li>)}</ul>}
             </li>

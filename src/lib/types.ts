@@ -37,6 +37,7 @@ export interface PostRow {
   rejected_by: string | null;
   rejected_at: string | null;
   hashtag_set_id: string | null;
+  updated_at?: string;
 }
 
 export interface HashtagSetRow { id: string; name: string; tags: string[] }

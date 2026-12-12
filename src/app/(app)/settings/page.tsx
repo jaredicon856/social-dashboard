@@ -21,7 +21,7 @@ export default async function SettingsPage() {
       <div className="mt-6 space-y-6">
         <HashtagPanel sets={w.hashtagSets} defaultId={w.settings.default_hashtag_set_id} readOnly={w.readOnly} />
         <LabelsPanel labels={w.settings.labels} readOnly={w.readOnly} />
-        <ActivityLog rows={log} />
+        <ActivityLog rows={log} people={Object.fromEntries(w.allowed.filter((a) => a.display_name).map((a) => [a.email.toLowerCase(), a.display_name as string]))} />
       </div>
       <PasswordPanel readOnly={w.readOnly} />
     </>

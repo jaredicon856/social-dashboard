@@ -10,6 +10,7 @@ import { btn, field } from "./ui";
 import { useLabels } from "./LabelsContext";
 
 const PLATS = ["instagram", "facebook", "youtube", "linkedin"];
+const PLAT_NAME: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", youtube: "YouTube", linkedin: "LinkedIn" };
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 const blank = (t: TemplateRow, weekday?: number): StepInput => ({
@@ -79,7 +80,7 @@ export function StepEditor({ template, step, weekday, onClose, readOnly }: { tem
 
               {isPost && (<>
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="block"><span className="label">Kind of content</span>
+                  <label className="block"><span className="label">Content type</span>
                     <select value={f.mix ?? ""} onChange={(e) => set("mix", e.target.value)} className={field}>{Object.entries(labels.mix).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
                   <label className="block"><span className="label">Goal</span>
                     <select value={f.goal ?? ""} onChange={(e) => set("goal", e.target.value || null)} className={field}>{Object.entries(labels.goal).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -92,7 +93,7 @@ export function StepEditor({ template, step, weekday, onClose, readOnly }: { tem
                   <div className="flex flex-wrap gap-1.5">
                     {PLATS.map((p) => (
                       <button type="button" key={p} aria-pressed={f.platforms.includes(p)} onClick={() => set("platforms", f.platforms.includes(p) ? f.platforms.filter((x) => x !== p) : [...f.platforms, p])}
-                        className={clsx("h-9 rounded-full px-3.5 text-[13px] font-semibold border capitalize", f.platforms.includes(p) ? "bg-accent text-white border-accent" : "bg-surface border-line text-muted")}>{p}</button>
+                        className={clsx("h-9 rounded-full px-3.5 text-[13px] font-semibold border", f.platforms.includes(p) ? "bg-accent text-white border-accent" : "bg-surface border-line text-muted")}>{PLAT_NAME[p] ?? p}</button>
                     ))}
                   </div>
                 </div>

@@ -8,7 +8,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const w = await loadWorkspace();
   const pending = w.posts.filter((p) => p.status === "Ready for approval").length;
   return (
-    <LabelsProvider labels={w.settings.labels}>
+    <LabelsProvider labels={w.settings.labels} people={Object.fromEntries(w.allowed.filter((a) => a.display_name).map((a) => [a.email.toLowerCase(), a.display_name as string]))}>
     <div className="min-h-dvh" style={Object.fromEntries(Object.entries(w.settings.labels.kinds).map(([k, v]) => [`--t-${k}`, v.color])) as React.CSSProperties}>
       <SideNav pending={pending} email={w.user.email} />
       <div className="md:hidden px-5 pt-[max(env(safe-area-inset-top),14px)] pb-1"><Logo height={52} /></div>

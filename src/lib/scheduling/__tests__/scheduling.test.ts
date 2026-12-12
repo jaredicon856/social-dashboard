@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  needsPreCheck,
   addDays, applyStoryRule, canSchedule, canTransition, feedMix, findPlaceholders, generateCastCycle,
   generateCohortReveals, generateOrganic, moveByHand, onEdit, preSubmitCheck, problems, resetToTemplate,
   rescheduleCycle, toInstant, weekdayMon0, DEFAULT_MIX_GOALS,
@@ -150,6 +151,20 @@ describe("approval rules", () => {
       isCollab: true, collaborators: ["@glenn"],
     });
     expect(r).toEqual({ ok: true, failures: [] });
+  });
+});
+
+describe("the SOP 02 gate", () => {
+  it("applies to every forward route past Ready for approval", () => {
+    expect(needsPreCheck("Idea", "Approved")).toBe(true);
+    expect(needsPreCheck("Idea", "Ready for approval")).toBe(true);
+    expect(needsPreCheck("In progress", "Live")).toBe(true);
+  });
+  it("does not apply to moves that start at or after the gate, or stay before it", () => {
+    expect(needsPreCheck("Ready for approval", "Approved")).toBe(false);
+    expect(needsPreCheck("Approved", "Scheduled")).toBe(false);
+    expect(needsPreCheck("Idea", "In progress")).toBe(false);
+    expect(needsPreCheck("Done", "Idea")).toBe(false);
   });
 });
 

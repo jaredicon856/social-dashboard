@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import clsx from "clsx";
-import { Check, Download, Search, ThumbsDown } from "lucide-react";
+import { Check, Download, Search, ThumbsDown, X } from "lucide-react";
 import { bulkEdit, rejectPosts, transition } from "@/lib/actions";
-import { addDays, STATUS_ORDER, type Status } from "@/lib/scheduling";
+import { addDays, type Status } from "@/lib/scheduling";
 import { fmtDate, fmtTime, type Kind } from "@/lib/ui";
 import { useLabels } from "./LabelsContext";
 import { useOpenPost } from "./OpenPost";
@@ -35,6 +35,8 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
   const [bulkVal, setBulkVal] = useState("");
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ text: string; list?: string[] } | null>(null);
+  // A confirmation fades on its own. Lists of problems stay until dismissed.
+  useEffect(() => { if (!msg || msg.list) return; const t = setTimeout(() => setMsg(null), 5000); return () => clearTimeout(t); }, [msg]);
 
   const list = useMemo(() => rows.filter((r) => {
     if (!tasks && r.kind === "task") return false;
@@ -50,7 +52,9 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
 
   const groups = useMemo(() => {
     const keyOf = (r: Row) => sort === "date" ? r.date : sort === "status" ? r.status : sort === "cast" ? r.castName ?? "No cast member" : r.owner ?? "No owner";
-    const order = (k: string) => sort === "status" ? String(STATUS_ORDER.indexOf(k as Status)).padStart(2, "0") : k;
+    // Newest work first: what needs a reviewer, then what is approved, with finished and idle posts last.
+    const PRIORITY = ["Ready for approval", "Approved", "Scheduled", "Live", "In progress", "Idea", "Done"];
+    const order = (k: string) => sort === "status" ? String(PRIORITY.indexOf(k)).padStart(2, "0") : k;
     const m = new Map<string, Row[]>();
     list.forEach((r) => m.set(keyOf(r), [...(m.get(keyOf(r)) ?? []), r]));
     return [...m.entries()].sort((a, b) => order(a[0]).localeCompare(order(b[0])));
@@ -67,7 +71,7 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
     const ids = [...sel];
     const r = bulk === "reject" ? await rejectPosts(ids, bulkVal) : bulk === "owner" ? await bulkEdit(ids, { owner: bulkVal }) : await bulkEdit(ids, { date: bulkVal });
     setMsg(r.ok ? { text: bulk === "reject" ? `Sent ${ids.length} back.` : bulk === "owner" ? `Reassigned ${ids.length}.` : `Moved ${ids.length}.` } : { text: r.error ?? "Couldn't do that." });
-    if (r.ok) { setSel(new Set()); setBulk(null); setBulkVal(""); }
+    if (r.ok) { if (bulk === "reject") setSel(new Set()); setBulk(null); setBulkVal(""); }
   });
 
   function exportCsv() {
@@ -107,7 +111,7 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
         <label className="shrink-0 text-[13px] font-medium text-muted flex items-center gap-1.5"><input type="checkbox" checked={earlier} onChange={(e) => setEarlier(e.target.checked)} className="size-4 accent-[var(--accent)]" /> Earlier</label>
       </div>
 
-      {msg && <div role="status" className="mb-3 rounded-xl bg-sun-soft px-4 py-3 text-sm text-[#6b4700]"><p className="font-medium">{msg.text}</p>{msg.list && <ul className="mt-1 list-disc pl-5">{msg.list.slice(0, 6).map((m) => <li key={m}>{m}</li>)}</ul>}</div>}
+      {msg && <div role="status" className="mb-3 flex items-start gap-3 rounded-xl bg-sun-soft px-4 py-3 text-sm text-[#6b4700]"><div className="flex-1"><p className="font-medium">{msg.text}</p>{msg.list && <ul className="mt-1 list-disc pl-5">{msg.list.slice(0, 6).map((m) => <li key={m}>{m}</li>)}</ul>}</div><button type="button" onClick={() => setMsg(null)} aria-label="Dismiss" className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-black/10"><X size={14} /></button></div>}
 
       {groups.length === 0 ? <Empty title="No posts match">Try clearing a filter.</Empty> : (
         <div className="space-y-5">
@@ -132,6 +136,7 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
                         <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
                           <span>{fmtTime(r.time)}</span>
                           {r.castName && <span>{r.castName}</span>}
+                          {r.owner && <span>· {r.owner}</span>}
                           <span>{labels.kinds[r.kind].label}{r.placement && r.kind !== "task" ? ` · ${r.placement}` : ""}</span>
                           <Platforms list={r.platforms} />
                         </span>
@@ -154,13 +159,13 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
                 ? <input type="date" required autoFocus value={bulkVal} onChange={(e) => setBulkVal(e.target.value)} aria-label="Move to date" className="h-10 flex-1 rounded-xl bg-white px-3 text-sm text-ink" />
                 : <input required autoFocus value={bulkVal} onChange={(e) => setBulkVal(e.target.value)} aria-label={bulk === "reject" ? "Reason" : "New owner"}
                     placeholder={bulk === "reject" ? "Why are they going back? (required)" : "New owner, for example Miah"} className="h-10 min-w-[200px] flex-1 rounded-xl bg-white px-3 text-sm text-ink placeholder:text-muted" />}
-              <button disabled={pending || (bulk === "reject" && !bulkVal.trim())} className="h-10 rounded-xl bg-sun px-4 text-sm font-semibold text-ink">{bulk === "reject" ? "Send back" : bulk === "owner" ? "Reassign" : "Move"}</button>
+              <button disabled={pending || (bulk === "reject" && !bulkVal.trim())} className="h-10 rounded-xl bg-sun px-4 text-sm font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-40">{bulk === "reject" ? "Send back" : bulk === "owner" ? "Reassign" : "Move"}</button>
               <button type="button" onClick={() => { setBulk(null); setBulkVal(""); }} className="h-10 rounded-xl px-3 text-sm text-white/70">Cancel</button>
             </form>
           )}
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-auto text-sm font-semibold">{sel.size} selected</span>
-            <button disabled={pending} onClick={() => run("Ready for approval")} className="h-10 rounded-xl px-3.5 text-sm font-semibold bg-white/15 hover:bg-white/25">Submit</button>
+            <button disabled={pending} onClick={() => run("Ready for approval")} className="h-10 rounded-xl px-3.5 text-sm font-semibold bg-white/15 hover:bg-white/25 disabled:opacity-40">Submit</button>
             <button disabled={pending} onClick={() => run("Approved")} className="h-10 rounded-xl px-4 text-sm font-semibold bg-sun text-ink inline-flex items-center gap-1.5"><Check size={16} /> Approve</button>
             <button disabled={pending} onClick={() => setBulk("reject")} className="h-10 rounded-xl px-3.5 text-sm font-semibold bg-white/15 hover:bg-white/25 inline-flex items-center gap-1.5"><ThumbsDown size={15} /> Reject</button>
             <button disabled={pending} onClick={() => setBulk("owner")} className="h-10 rounded-xl px-3 text-sm font-semibold bg-white/15 hover:bg-white/25">Owner</button>

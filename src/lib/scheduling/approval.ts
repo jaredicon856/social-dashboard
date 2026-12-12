@@ -65,3 +65,9 @@ export function preSubmitCheck(p: CheckInput): { ok: boolean; failures: CheckFai
     f.push({ code: "placeholder", message: `Fill in ${ph} in the hook or CTA.` });
   return { ok: f.length === 0, failures: f };
 }
+
+/** Any forward move that lands on or past "Ready for approval" must pass the SOP 02 check first, so no route skips it. */
+export function needsPreCheck(from: Status, to: Status): boolean {
+  const gate = idx("Ready for approval");
+  return idx(from) < gate && idx(to) >= gate;
+}

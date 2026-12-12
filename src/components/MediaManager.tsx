@@ -25,6 +25,9 @@ export function useSignedUrls(files: MediaRow[]) {
 
 const isVideo = (m: MediaRow) => m.kind === "video" || (m.mime ?? "").startsWith("video/");
 const isImage = (m: MediaRow) => m.kind === "image" || m.kind === "cover" || (m.mime ?? "").startsWith("image/");
+const linkLabel = (u: string) => {
+  try { const h = new URL(u).hostname.replace(/^www\./, ""); return h.includes("drive.google") ? "Open in Drive" : `Open link (${h})`; } catch { return "Open link"; }
+};
 const nameOf = (m: MediaRow) => m.storage_path?.split("/").pop()?.replace(/^[a-f0-9]{8}-/, "") ?? "Link";
 
 /** One file: a thumbnail for images, a player for videos, a link card for Drive. */
@@ -43,7 +46,7 @@ export function MediaTile({ m, url, onRemove, large }: { m: MediaRow; url: strin
       ) : m.drive_url ? (
         <a href={m.drive_url} target="_blank" rel="noreferrer" className={clsx("flex flex-col items-center justify-center gap-1.5 bg-surface2 px-3 text-center text-sm font-semibold text-accent", large ? "h-40" : "aspect-video")}>
           {isVideo(m) ? <Film size={26} /> : <ExternalLink size={24} />}
-          <span className="line-clamp-2 break-all text-xs font-medium">Open in Drive</span>
+          <span className="line-clamp-2 break-all text-xs font-medium">{linkLabel(m.drive_url)}</span>
         </a>
       ) : (
         <div className={clsx("grid place-items-center bg-surface2 text-muted", large ? "h-40" : "aspect-video")}><Loader2 className="animate-spin" size={22} /></div>

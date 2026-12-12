@@ -26,7 +26,7 @@ export function TemplateEditor({ template, steps, readOnly }: { template: Templa
     <div className="space-y-5">
       {organic ? <OrganicConfig template={template} readOnly={readOnly} /> : (
         <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-4">
-          <label className="block flex-1 min-w-[200px]"><span className="label">Preview with a {unit} date</span>
+          <label className="block flex-1 min-w-[200px]"><span className="label">Preview with {unit === "episode" ? "an episode" : "a start"} date</span>
             <input type="date" value={anchor} onChange={(e) => setAnchor(e.target.value)} className={field} /></label>
           <p className="text-sm text-muted flex-[2] min-w-[200px]">Type a date to see where every step would land. Nothing is created.</p>
         </div>
@@ -66,7 +66,7 @@ export function TemplateEditor({ template, steps, readOnly }: { template: Templa
                 <button onClick={() => setEditing({ step: s })} className="w-full text-left flex gap-3.5 rounded-2xl border border-line bg-surface p-3.5 hover:border-accent/50 active:scale-[.995] transition">
                   <span className="w-[68px] shrink-0 text-center">
                     <span className="block display text-xl font-semibold leading-none" style={{ color }}>{(s.offset_days ?? 0) > 0 ? "+" : ""}{(s.offset_days ?? 0) < 0 ? "−" : ""}{Math.abs(s.offset_days ?? 0)}</span>
-                    <span className="block text-[10px] uppercase tracking-wider text-muted mt-1">{s.offset_days === 0 ? `${unit} day` : "days"}</span>
+                    <span className="block text-[10px] uppercase tracking-wider text-muted mt-1">{s.offset_days === 0 ? `${unit} day` : Math.abs(s.offset_days ?? 0) === 1 ? "day" : "days"}</span>
                     {anchor && <span className="block text-[11px] font-semibold mt-1.5">{fmtDate(addDays(anchor, s.offset_days ?? 0), { month: "short", day: "numeric" })}</span>}
                   </span>
                   <span className="min-w-0 flex-1">

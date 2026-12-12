@@ -29,7 +29,7 @@ export default async function TemplatesPage() {
                 <span className="grid size-11 place-items-center rounded-2xl bg-accent-soft text-accent"><Icon size={22} /></span>
                 <h2 className="display text-2xl font-semibold mt-4">{t.name}{t.active === false && <span className="ml-2 align-middle rounded-full bg-black/5 px-2 py-0.5 font-sans text-[11px] font-bold uppercase tracking-wider text-muted">Archived</span>}</h2>
                 <p className="text-sm text-muted mt-1 leading-relaxed">{META[t.kind].blurb}</p>
-                <p className="mt-4 text-sm font-semibold">{steps.length} steps <span className="font-normal text-muted">· {posts} posts, {steps.length - posts} tasks</span></p>
+                <p className="mt-4 text-sm font-semibold">{steps.length} {steps.length === 1 ? "step" : "steps"} <span className="font-normal text-muted">· {posts} {posts === 1 ? "post" : "posts"}, {steps.length - posts} {steps.length - posts === 1 ? "task" : "tasks"}</span></p>
                 <p className="mt-1 flex items-center text-xs text-muted">Used by {used} {used === 1 ? "plan" : "plans"}<ChevronRight size={16} className="ml-auto text-accent group-hover:translate-x-0.5 transition" /></p>
               </Link>
             </li>

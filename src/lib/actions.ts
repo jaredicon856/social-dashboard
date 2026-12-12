@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { FIXTURES } from "./fixtures-flag";
 import { createClient } from "./supabase/server";
 import {
-  STATUS_ORDER, applyStoryRule, generateCastCycle, generateCohortReveals, moveByHand, onEdit, resetToTemplate,
+  applyStoryRule, needsPreCheck, generateCastCycle, generateCohortReveals, moveByHand, onEdit, resetToTemplate,
   rescheduleCycle, type EditedField, type Platform, type Status,
 } from "./scheduling";
 import { runCheck } from "./check";
@@ -71,7 +71,6 @@ export async function transition(ids: string[], to: Status): Promise<Result> {
     ]);
     const failures: NonNullable<Result["failures"]> = [];
     const okIds: string[] = [];
-    const rfa = STATUS_ORDER.indexOf("Ready for approval");
     for (const p of (posts ?? []) as PostRow[]) {
       if (p.item_kind === "task") {
         if (TASK_STATUSES.includes(to)) okIds.push(p.id);
@@ -79,10 +78,7 @@ export async function transition(ids: string[], to: Status): Promise<Result> {
         continue;
       }
       if (p.status === to) { failures.push({ id: p.id, title: p.title, messages: [`Already ${to}.`] }); continue; }
-      const from = STATUS_ORDER.indexOf(p.status);
-      const dest = STATUS_ORDER.indexOf(to);
-      const crossesCheck = from < rfa && dest >= rfa;
-      if (crossesCheck) {
+      if (needsPreCheck(p.status, to)) {
         const [{ data: pl }, { data: media }] = await Promise.all([
           sb.from("social_post_platforms").select("*").eq("post_id", p.id),
           sb.from("social_media").select("kind").eq("post_id", p.id),
@@ -779,7 +775,7 @@ export async function notifySlack(postId: string): Promise<Result> {
   return (await guard(async () => {
     const sb = await db();
     const hook = process.env.SLACK_WEBHOOK_URL;
-    if (!hook) return fail("Slack isn't connected yet. Add the SLACK_WEBHOOK_URL setting in Vercel, then try again.");
+    if (!hook) return fail("Slack isn't connected yet. Ask Jared to connect it, then try again.");
     let host = "";
     try { host = new URL(hook).hostname; } catch { /* handled below */ }
     if (host !== "hooks.slack.com") return fail("SLACK_WEBHOOK_URL must be a hooks.slack.com address.");

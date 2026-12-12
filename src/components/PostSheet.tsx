@@ -12,7 +12,7 @@ import { STATUS_STYLE } from "@/lib/ui";
 import { PLATFORM_LABEL, cycleKindsFrom, fmtDate, kindOfRows } from "@/lib/ui-client";
 import type { CastRow, CycleRow, HashtagSetRow, MediaRow, PlatformRow, PostRow } from "@/lib/types";
 import { StatusBadge, btn, field } from "./ui";
-import { useLabels } from "./LabelsContext";
+import { useLabels, usePeople } from "./LabelsContext";
 import { MediaManager, useSignedUrls } from "./MediaManager";
 import { PostHistory } from "./PostHistory";
 import { ReviewPanel, type ReviewData } from "./ReviewPanel";
@@ -41,6 +41,7 @@ function Sheet(props: Props) {
         <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/40 data-[state=open]:animate-[fade_.18s_ease-out] data-[state=closed]:animate-[fadeout_.16s_ease-in_forwards]" />
         <Dialog.Content
           aria-describedby={undefined}
+          onOpenAutoFocus={(e) => e.preventDefault()}
           className="fixed z-50 bg-bg outline-none flex flex-col
             inset-x-0 bottom-0 h-[93dvh] rounded-t-[28px]
             md:inset-y-0 md:right-0 md:left-auto md:bottom-0 md:h-auto md:w-[min(720px,92vw)] xl:w-[min(800px,70vw)] md:rounded-none md:rounded-l-[28px] overflow-hidden
@@ -83,10 +84,11 @@ type Tab = "review" | "edit" | "history";
 
 function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standingTags, hashtagSets, defaultHashtagSetId }: Props & { post: PostRow; onClose: () => void }) {
   const labels = useLabels();
+  const nameOf = usePeople();
   const open = useOpenPost();
   const kind = kindOfRows(post, cycleKindsFrom(cycles));
   const member = cast.find((c) => c.id === post.cast_member_id);
-  const pls = useMemo(() => platforms.filter((p) => p.post_id === post.id), [platforms, post.id]);
+  const pls = useMemo(() => platforms.filter((p) => p.post_id === post.id).sort((a, b) => PLATFORMS.indexOf(a.platform) - PLATFORMS.indexOf(b.platform)), [platforms, post.id]);
   const files = useMemo(() => media.filter((m) => m.post_id === post.id), [media, post.id]);
   const urlOf = useSignedUrls(files);
   const [pending, start] = useTransition();
@@ -202,8 +204,8 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
               {km.label}{member ? ` · ${member.name}` : ""}
             </div>
             <Dialog.Title className="sr-only">{f.title}</Dialog.Title>
-            <textarea value={f.title} rows={2} onChange={set("title")} disabled={readOnly} aria-label="Title"
-              className="mt-1 w-full resize-none bg-transparent display text-[21px] font-semibold leading-snug focus:outline-none" />
+            <textarea value={f.title} rows={1} onChange={set("title")} disabled={readOnly} aria-label="Title"
+              className="mt-1 w-full resize-none bg-transparent display text-[21px] font-semibold leading-snug [field-sizing:content] focus:outline-none" />
           </div>
           <Dialog.Close className="grid size-10 place-items-center rounded-full hover:bg-black/5 shrink-0" aria-label="Close"><X size={20} /></Dialog.Close>
         </div>
@@ -221,7 +223,7 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
               </span>
             </label>
           )}
-          {post.approved_by && <span className="text-xs text-muted">approved by {post.approved_by.split("@")[0]}</span>}
+          {post.approved_by && <span className="text-xs text-muted">approved by {nameOf(post.approved_by)}</span>}
           {post.date_locked && <span className="inline-flex items-center gap-1 text-xs text-muted"><Lock size={12} /> Date locked</span>}
         </div>
         <div role="tablist" aria-label="Post view" className="mt-3 flex gap-1 rounded-xl bg-surface2 p-1">
@@ -238,21 +240,15 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 pb-8 md:px-8 space-y-6">
-        {msg && (
-          <div role="status" className={clsx("rounded-xl px-4 py-3 text-sm", msg.tone === "ok" ? "bg-[#dcefdc] text-[#1e5b27]" : "bg-hot-soft text-hot")}>
-            <p className="font-medium">{msg.text}</p>
-            {msg.list && <ul className="mt-1.5 list-disc pl-5 space-y-0.5">{[...new Set(msg.list)].map((m) => <li key={m}>{m}</li>)}</ul>}
-          </div>
-        )}
         {post.rejection_reason && !isTask && post.status !== "Approved" && post.status !== "Ready for approval" && (
           <div className="rounded-xl border border-hot/30 bg-hot-soft px-4 py-3 text-sm text-hot">
-            <p className="font-bold">Sent back{post.rejected_by ? ` by ${post.rejected_by.split("@")[0]}` : ""}</p>
+            <p className="font-bold">Sent back{post.rejected_by ? ` by ${nameOf(post.rejected_by)}` : ""}</p>
             <p className="mt-0.5 whitespace-pre-wrap">{post.rejection_reason}</p>
           </div>
         )}
 
         {tab === "review" && !isTask && <ReviewPanel data={review} files={files} urlOf={urlOf} failures={liveCheck.failures} labels={labels} />}
-        {tab === "history" && <PostHistory postId={post.id} />}
+        {tab === "history" && <PostHistory postId={post.id} version={`${post.status}|${post.updated_at ?? ""}|${files.length}`} />}
 
         {tab === "edit" && (<>
           {leftovers.length > 0 && !isTask && (
@@ -361,7 +357,7 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
           )}
 
           <section className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <label className="block"><span className="label">Owner</span><input value={f.owner} onChange={set("owner")} disabled={readOnly} className={field} /></label>
               <label className="block"><span className="label">Phase</span>
                 <input list="si-phases" value={f.phase} onChange={set("phase")} disabled={readOnly} className={field} />
@@ -403,6 +399,16 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
           <p className="text-xs text-muted">{fmtDate(post.scheduled_date, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</p>
         </>)}
       </div>
+
+      {msg && (
+        <div role="status" className={clsx("shrink-0 flex items-start gap-3 border-t px-5 py-2.5 text-sm md:px-8", msg.tone === "ok" ? "border-[#b9dcbc] bg-[#dcefdc] text-[#1e5b27]" : "border-hot/30 bg-hot-soft text-hot")}>
+          <div className="min-w-0 flex-1 max-h-32 overflow-y-auto">
+            <p className="font-medium">{msg.text}</p>
+            {msg.list && <ul className="mt-1 list-disc pl-5 space-y-0.5">{[...new Set(msg.list)].map((m) => <li key={m}>{m}</li>)}</ul>}
+          </div>
+          <button type="button" onClick={() => setMsg(null)} aria-label="Dismiss" className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-black/10"><X size={14} /></button>
+        </div>
+      )}
 
       {!readOnly && tab === "review" && !isTask && canReview ? (
         <footer className="shrink-0 border-t border-line bg-bg px-5 py-3 md:px-8 md:py-4 safe-bottom space-y-2.5">
