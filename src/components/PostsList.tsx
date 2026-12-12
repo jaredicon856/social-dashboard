@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import clsx from "clsx";
 import { Check, Download, Search, ThumbsDown, Trash2, X } from "lucide-react";
 import { bulkEdit, deletePosts, rejectPosts, transition } from "@/lib/actions";
 import { addDays, type Status } from "@/lib/scheduling";
 import { fmtDate, fmtTime, type Kind } from "@/lib/ui";
 import { useLabels } from "./LabelsContext";
-import { useOpenPost } from "./OpenPost";
+import { useOpenPost, usePostId } from "./OpenPost";
 import { KindDot, Platforms, StatusBadge, btn, field, Empty } from "./ui";
 import { NewPostButton } from "./CreatePost";
 
@@ -23,6 +23,19 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
   rows: Row[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean; initial: { cast?: string; phase?: string; status?: string };
 }) {
   const open = useOpenPost();
+  const openId = usePostId();
+  const prevId = useRef<string | null>(null);
+  // Bring the post you just made (or opened) into view behind the panel, then flash it when the panel closes so you see where it landed.
+  useEffect(() => {
+    const row = (id: string | null) => (id ? document.querySelector<HTMLElement>(`[data-post-row="${id}"]`) : null);
+    if (openId) row(openId)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    else if (prevId.current) {
+      const el = row(prevId.current);
+      el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      el?.animate([{ boxShadow: "0 0 0 4px rgba(142,59,144,.55)" }, { boxShadow: "0 0 0 4px rgba(142,59,144,.55)", offset: 0.6 }, { boxShadow: "0 0 0 0 rgba(142,59,144,0)" }], { duration: 2600, easing: "ease-out" });
+    }
+    prevId.current = openId;
+  }, [openId, rows]);
   const labels = useLabels();
   const [q, setQ] = useState("");
   const [chip, setChip] = useState<(typeof CHIPS)[number]>(initial.status === "late" ? "Late" : "All");
@@ -131,7 +144,7 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
               </h3>
               <ul className="space-y-2">
                 {items.map((r) => (
-                  <li key={r.id} className={clsx("flex items-stretch rounded-2xl border bg-surface transition", sel.has(r.id) ? "border-accent ring-2 ring-accent/15" : "border-line")}>
+                  <li key={r.id} data-post-row={r.id} className={clsx("flex items-stretch rounded-2xl border bg-surface transition", sel.has(r.id) ? "border-accent ring-2 ring-accent/15" : "border-line")}>
                     {!readOnly && (
                       <label className="grid place-items-center w-12 shrink-0 cursor-pointer">
                         <span className="sr-only">Select {r.title}</span>
