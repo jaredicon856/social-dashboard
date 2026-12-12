@@ -300,3 +300,18 @@ Things I can't decide for you, with the default I will use if you say nothing.
 | Site URL and redirect URLs | Supabase > Authentication > URL Configuration. Add the Vercel URL, `http://localhost:3000` and later `https://social.speakersisland.com` | Supabase |
 
 Nothing from Vercel needs copying. You paste the three Supabase values into Vercel > project `social-dashboard` > Settings > Environment Variables.
+
+## Round 1 revisions (Dec 12, 2026)
+
+Built from the "Revisions to app round 1" section of the spec and Mia's review.
+
+- Post panel has three tabs. Review shows media, each platform's caption, date and time, tags, hashtags and the SOP 02 check with Approve and Reject (reason required). Edit holds every field. History shows status changes, approvals, rejections and edits.
+- Media: several files per post, image and video preview in the app, remove, cover image, Drive link as fallback.
+- Edit anything: cast details, cohort start dates, template steps, seasons, cohorts, settings. A database trigger writes every edit to `social_edit_log` (who and when). The activity log is on Settings.
+- Status can be moved to any status. Moving forward past Ready for approval always runs the SOP 02 check.
+- Hashtag sets live in Settings. The check asks for one only once a set exists.
+- Labels and colors (kinds, content type, goal, placement, plan items, phases) are editable in Settings.
+- Cohorts display as "Season 2, Cohort 2" everywhere through one helper (`cohortLabel`).
+- Templates: step panel scroll fixed, template list order made stable.
+- Posts: sort, bulk reject with a reason, bulk reassign owner, bulk move date.
+- Slack: "Send to Slack" on approved manual posts. Needs `SLACK_WEBHOOK_URL` in Vercel. A timed ping needs a server-side key and is not built.

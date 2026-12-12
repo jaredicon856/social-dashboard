@@ -20,8 +20,14 @@ export const DEFAULT_SETTINGS: Settings = {
 export const loadWorkspace = cache(async (): Promise<Workspace> => {
   if (FIXTURES) {
     const s = buildSeed();
+    // Demo only: a few posts waiting for review so the Review view has something to show.
+    const demo = s.posts.filter((p) => p.item_kind === "post" && p.cast_member_id).slice(2, 5);
+    demo.forEach((p) => { p.status = "Ready for approval"; p.tags = ["@reece", "@justin"]; p.hashtag_set_id = "demo-set"; });
+    s.platforms.filter((x) => demo.some((p) => p.id === x.post_id)).forEach((x) => { x.caption = x.platform === "youtube" ? "Full episode is live." : "He built it from a garage. Here is the one decision that changed everything. Watch the full episode on YouTube."; x.yt_title = "The decision that changed everything"; });
+    const media = demo.slice(0, 2).map((p, i) => ({ id: `demo-media-${i}`, post_id: p.id, storage_path: null, drive_url: "https://drive.google.com/", kind: "video" as const, mime: null }));
     return {
-      user: { email: "demo@local" }, ...s, media: [], hashtagSets: [], settings: DEFAULT_SETTINGS, readOnly: true,
+      user: { email: "demo@local" }, ...s, media, hashtagSets: [{ id: "demo-set", name: "Speaker Island core", tags: ["#speakerisland", "#podcast", "#entrepreneur"] }],
+      settings: { ...DEFAULT_SETTINGS, standing_tags: ["@reece", "@justin", "@jared"] }, readOnly: true,
       allowed: [{ email: "admin@projecticon.io", display_name: "Jared", active: true }],
     };
   }

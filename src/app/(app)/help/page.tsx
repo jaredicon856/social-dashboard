@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { HELP, STATUSES } from "@/lib/help";
+import { HELP, POST_TABS, STATUSES } from "@/lib/help";
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
 
 export const metadata = { title: "Help" };
@@ -36,6 +36,13 @@ export default function HelpPage() {
           </Card>
         ))}
       </div>
+
+      <h2 className="display mb-3 mt-10 text-2xl">Inside a post</h2>
+      <Card className="divide-y divide-line">
+        {POST_TABS.map(([t, d]) => (
+          <div key={t} className="flex gap-4 p-4"><span className="w-24 shrink-0 font-bold">{t}</span><span className="text-sm text-muted">{d}</span></div>
+        ))}
+      </Card>
 
       <h2 className="display mb-3 mt-10 text-2xl">What the statuses mean</h2>
       <Card className="divide-y divide-line">

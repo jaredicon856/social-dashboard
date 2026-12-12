@@ -16,6 +16,7 @@ import { useLabels } from "./LabelsContext";
 import { MediaManager, useSignedUrls } from "./MediaManager";
 import { PostHistory } from "./PostHistory";
 import { ReviewPanel, type ReviewData } from "./ReviewPanel";
+import { SlackButton } from "./SlackButton";
 
 interface Props {
   posts: PostRow[]; platforms: PlatformRow[]; media: MediaRow[]; cast: CastRow[]; cycles: CycleRow[];
@@ -282,7 +283,7 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
                   return (
                     <button key={p} type="button" aria-pressed={on} disabled={readOnly || pending} onClick={() => togglePlatform(p)}
                       className={clsx("h-9 rounded-full border px-3.5 text-[13px] font-semibold transition", on ? "border-accent bg-accent text-white" : "border-line bg-surface text-muted")}>
-                      {on && <Check size={13} className="mr-1 inline" />}{p === "linkedin" ? "LinkedIn" : p[0].toUpperCase() + p.slice(1)}
+                      {on && <Check size={13} className="mr-1 inline" />}{p === "linkedin" ? "LinkedIn" : p === "youtube" ? "YouTube" : p[0].toUpperCase() + p.slice(1)}
                     </button>
                   );
                 })}
@@ -423,7 +424,10 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
                   <ThumbsUp size={16} /> Approve{nextWaiting ? " and open next" : ""}
                 </button>
               ) : (
-                <button disabled={pending} onClick={() => move("Scheduled")} className={clsx(btn.primary, "ml-auto")}>Mark scheduled <ArrowRight size={16} /></button>
+                <>
+                  {post.manual_post && <span className="ml-auto"><SlackButton postId={post.id} say={say} /></span>}
+                  <button disabled={pending} onClick={() => move("Scheduled")} className={btn.primary}>Mark scheduled <ArrowRight size={16} /></button>
+                </>
               )}
             </div>
           )}
@@ -432,7 +436,8 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
       ) : !readOnly && tab !== "history" ? (
         <footer className="shrink-0 border-t border-line bg-bg px-5 py-3 md:px-8 md:py-4 safe-bottom flex items-center gap-2">
           {back && <button disabled={pending} onClick={() => move(back.to)} className={btn.ghost}>{back.label}</button>}
-          <button disabled={pending || !dirty} onClick={save} className={clsx(btn.ghost, "ml-auto")}>
+          {post.manual_post && !isTask && ["Approved", "Scheduled"].includes(post.status) && <span className="ml-auto"><SlackButton postId={post.id} say={say} /></span>}
+          <button disabled={pending || !dirty} onClick={save} className={clsx(btn.ghost, !(post.manual_post && !isTask && ["Approved", "Scheduled"].includes(post.status)) && "ml-auto")}>
             {dirty ? "Save" : <><Check size={16} /> Saved</>}
           </button>
           {next && (

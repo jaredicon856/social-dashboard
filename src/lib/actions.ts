@@ -771,3 +771,45 @@ export async function saveLabels(labels: Labels): Promise<Result> {
 export async function setCohortStart(id: string, date: string): Promise<Result> {
   return rebuildReveals(id, date);
 }
+
+/* ---------- manual-post ping ---------- */
+
+/** Post the ready-to-publish package to Slack: caption to copy, tags, hashtags and the media links. Needs SLACK_WEBHOOK_URL in the host's environment. */
+export async function notifySlack(postId: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const hook = process.env.SLACK_WEBHOOK_URL;
+    if (!hook) return fail("Slack isn't connected yet. Add the SLACK_WEBHOOK_URL setting in Vercel, then try again.");
+    let host = "";
+    try { host = new URL(hook).hostname; } catch { /* handled below */ }
+    if (host !== "hooks.slack.com") return fail("SLACK_WEBHOOK_URL must be a hooks.slack.com address.");
+    const { data: p } = await sb.from("social_posts").select("*").eq("id", postId).single();
+    if (!p) return fail("Post not found.");
+    if (!["Approved", "Scheduled"].includes(p.status)) return fail("Only approved posts can be sent to Slack.");
+    const [{ data: pl }, { data: media }, { data: set }, { data: dflt }] = await Promise.all([
+      sb.from("social_post_platforms").select("*").eq("post_id", postId),
+      sb.from("social_media").select("*").eq("post_id", postId),
+      p.hashtag_set_id ? sb.from("social_hashtag_sets").select("*").eq("id", p.hashtag_set_id).maybeSingle() : Promise.resolve({ data: null }),
+      sb.from("social_settings").select("value").eq("key", "default_hashtag_set_id").maybeSingle(),
+    ]);
+    const tags = set ?? (dflt?.value ? (await sb.from("social_hashtag_sets").select("*").eq("id", dflt.value as string).maybeSingle()).data : null);
+    const links = await Promise.all((media ?? []).map(async (m) => {
+      if (m.drive_url) return `<${m.drive_url}|${m.kind ?? "file"} (Drive)>`;
+      const { data } = await sb.storage.from("social_media").createSignedUrl(m.storage_path as string, 60 * 60 * 24);
+      return data?.signedUrl ? `<${data.signedUrl}|${m.kind ?? "file"}: ${(m.storage_path as string).split("/").pop()}>` : null;
+    }));
+    const lines = [
+      `*Time to post:* ${p.title}`,
+      `${p.scheduled_date}${p.scheduled_time ? ` at ${String(p.scheduled_time).slice(0, 5)} Central` : ""} · ${(pl ?? []).map((x) => x.platform).join(", ")}`,
+      ...(pl ?? []).map((x) => `*${x.platform}* caption:\n${x.caption ?? "(none)"}`),
+      p.tags.length ? `*Tag:* ${p.tags.join(" ")}` : "",
+      p.collaborators.length ? `*Collaborators:* ${p.collaborators.join(" ")}` : "",
+      tags?.tags?.length ? `*Hashtags:* ${tags.tags.join(" ")}` : "",
+      links.filter(Boolean).length ? `*Media (links last 24 hours):*\n${links.filter(Boolean).join("\n")}` : "",
+      `<https://social.speakersisland.com/?post=${p.id}|Open in the dashboard> and paste the live link when it is posted.`,
+    ].filter(Boolean);
+    const res = await fetch(hook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: lines.join("\n\n") }) });
+    if (!res.ok) return fail(`Slack answered ${res.status}.`);
+    return { ok: true } as Result;
+  })) as Result;
+}

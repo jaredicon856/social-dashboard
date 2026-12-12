@@ -4,7 +4,9 @@ import clsx from "clsx";
 import { Check, CircleAlert, CircleCheck } from "lucide-react";
 import type { CheckFailure } from "@/lib/scheduling";
 import type { Labels } from "@/lib/labels";
-import { PLATFORM_LABEL, fmtDate, fmtTime } from "@/lib/ui";
+import { fmtDate, fmtTime } from "@/lib/ui";
+
+const FULL: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", youtube: "YouTube", linkedin: "LinkedIn" };
 import type { MediaRow } from "@/lib/types";
 import { MediaViewer } from "./MediaManager";
 
@@ -56,7 +58,7 @@ export function ReviewPanel({ data, files, urlOf, failures, labels }: { data: Re
           {data.platforms.length === 0 && <p className="text-sm text-hot font-semibold">No platform picked yet.</p>}
           {data.platforms.map((p) => (
             <article key={p.id} className="rounded-2xl border border-line bg-surface p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-accent">{PLATFORM_LABEL[p.platform] ?? p.platform}{p.format ? ` · ${p.format}` : ""}</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-accent">{FULL[p.platform] ?? p.platform}{p.format ? ` · ${p.format}` : ""}</p>
               {p.platform === "youtube" && <p className="mt-1.5 font-semibold">{p.yt_title || <span className="text-hot">No title</span>}</p>}
               {p.caption ? <p className="mt-1.5 whitespace-pre-wrap text-[15px] leading-relaxed">{p.caption}</p> : <p className="mt-1.5 text-sm font-semibold text-hot">No caption yet.</p>}
             </article>
