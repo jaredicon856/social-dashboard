@@ -3,20 +3,14 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { postHistory } from "@/lib/actions";
+import { FIELD_NAME as FIELD, PLATFORM_NAME, article } from "@/lib/fieldNames";
 import { usePeople } from "./LabelsContext";
 import type { EditLogRow, StatusLogRow } from "@/lib/types";
 
-const FIELD: Record<string, string> = {
-  title: "title", scheduled_date: "date", scheduled_time: "time", hook: "hook", cta: "call to action", notes: "notes", owner_text: "owner",
-  tags: "tags", collaborators: "collaborators", live_url: "live link", mix: "content type", goal: "goal", base_placement: "placement",
-  post_type: "post name", phase: "phase", hashtag_set_id: "hashtag set", source_footage: "source footage", sop_ref: "SOP", manual_post: "manual posting",
-  date_locked: "date lock", caption: "caption", yt_title: "YouTube title", yt_description: "YouTube description", yt_playlist: "YouTube playlist", yt_tags: "YouTube tags",
-};
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const short = (v: string | null) => (v == null || v === "" ? "empty" : v.length > 60 ? `${v.slice(0, 57)}…` : v);
 const LONG = (e: EditLogRow) => (e.old_value?.length ?? 0) > 60 || (e.new_value?.length ?? 0) > 60;
-const article = (w: string) => (/^[aeiou]/i.test(w) ? "an" : "a");
 
 type Entry = { key: string; at: string; by: string; text: string; note?: string | null };
 
@@ -32,7 +26,7 @@ function toEntries(status: StatusLogRow[], edits: EditLogRow[]): Entry[] {
   for (const e of edits) {
     const f = FIELD[e.field ?? ""] ?? e.field ?? "";
     const text = e.entity === "post file" ? (e.action === "created" ? `added ${article(e.label ?? "file")} ${e.label ?? "file"}` : `removed ${article(e.label ?? "file")} ${e.label ?? "file"}`)
-      : e.entity === "post" && e.label && ["instagram", "facebook", "youtube", "linkedin"].includes(e.label) ? `edited the ${e.label} ${f}`
+      : e.entity === "post" && e.label && ["instagram", "facebook", "youtube", "linkedin"].includes(e.label) ? `edited the ${PLATFORM_NAME[e.label as string]} ${f}`
       : LONG(e) ? `edited the ${f}` : `changed ${f} from "${short(e.old_value)}" to "${short(e.new_value)}"`;
     out.push({ key: `e${e.id}`, at: e.at, by: e.by_email, text });
   }

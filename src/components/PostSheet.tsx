@@ -96,6 +96,8 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
   const isTask = post.item_kind === "task";
   const [tab, setTab] = useState<Tab>(!isTask && post.status === "Ready for approval" ? "review" : "edit");
   const [rejecting, setRejecting] = useState(false);
+  // Right after a status change the main button swaps (Approve becomes Mark scheduled). Hold it briefly so a double-click cannot hit both.
+  const [lock, setLock] = useState(false);
   const [reason, setReason] = useState("");
 
   const [f, setF] = useState(formOf(post));
@@ -156,6 +158,7 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
       const r = await transition([post.id], to);
       if (r.ok) {
         say("ok", `Moved to ${to}.`);
+        setLock(true); setTimeout(() => setLock(false), 900);
         if (then === "next" && nextWaiting) open(nextWaiting);
       } else say("bad", r.failures?.[0] ? "Not ready yet:" : r.error ?? "Couldn't move it.", r.failures?.flatMap((x) => x.messages));
     });
@@ -230,7 +233,7 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
           {([!isTask && ["review", "Review"], ["edit", "Edit"], ["history", "History"]] as const).filter(Boolean).map((t) => {
             const [k, label] = t as [Tab, string];
             return (
-              <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setMsg(null); }}
                 className={clsx("h-9 flex-1 rounded-lg text-[13px] font-bold transition", tab === k ? "bg-surface shadow-sm text-ink" : "text-muted hover:text-ink")}>
                 {label}{k === "review" && post.status === "Ready for approval" && <span className="ml-1.5 inline-block size-2 rounded-full bg-sun align-middle" aria-hidden />}
               </button>
@@ -426,13 +429,13 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
             <div className="flex items-center gap-2">
               <button disabled={pending} onClick={() => setRejecting(true)} className={clsx(btn.ghost, "!text-hot !border-hot/40")}><ThumbsDown size={16} /> Reject</button>
               {post.status === "Ready for approval" ? (
-                <button disabled={pending || !liveCheck.ok} onClick={() => move("Approved", "next")} className={clsx(btn.primary, "ml-auto !bg-[#216a2c] flex-1 md:flex-none md:min-w-52")}>
+                <button disabled={pending || lock || !liveCheck.ok} onClick={() => move("Approved", "next")} className={clsx(btn.primary, "ml-auto !bg-[#216a2c] flex-1 md:flex-none md:min-w-52")}>
                   <ThumbsUp size={16} /> Approve{nextWaiting ? " and open next" : ""}
                 </button>
               ) : (
                 <>
                   {post.manual_post && <span className="ml-auto"><SlackButton postId={post.id} say={say} /></span>}
-                  <button disabled={pending} onClick={() => move("Scheduled")} className={btn.primary}>Mark scheduled <ArrowRight size={16} /></button>
+                  <button disabled={pending || lock} onClick={() => move("Scheduled")} className={btn.primary}>Mark scheduled <ArrowRight size={16} /></button>
                 </>
               )}
             </div>
@@ -447,7 +450,7 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
             {dirty ? "Save" : <><Check size={16} /> Saved</>}
           </button>
           {next && (
-            <button disabled={pending} onClick={() => move(next.to)} className={btn.primary}>
+            <button disabled={pending || lock} onClick={() => move(next.to)} className={btn.primary}>
               {next.label} <ArrowRight size={16} />
             </button>
           )}

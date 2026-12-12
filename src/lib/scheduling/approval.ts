@@ -40,6 +40,7 @@ export interface CheckFailure {
   message: string;
 }
 
+const NAME: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", youtube: "YouTube", linkedin: "LinkedIn" };
 const VIDEO_FORMATS = ["reel", "short", "full"];
 const COVER_FORMATS = ["reel", "full"];
 
@@ -48,14 +49,14 @@ export function preSubmitCheck(p: CheckInput): { ok: boolean; failures: CheckFai
   const f: CheckFailure[] = [];
   if (p.platforms.length === 0) f.push({ code: "no_platform", message: "Pick at least one platform." });
   for (const pl of p.platforms) {
-    if (!pl.caption?.trim()) f.push({ code: "caption", message: `${pl.platform}: caption is missing.` });
-    for (const ph of findPlaceholders(pl.caption)) f.push({ code: "placeholder", message: `${pl.platform}: fill in ${ph}.` });
+    if (!pl.caption?.trim()) f.push({ code: "caption", message: `${NAME[pl.platform] ?? pl.platform}: caption is missing.` });
+    for (const ph of findPlaceholders(pl.caption)) f.push({ code: "placeholder", message: `${NAME[pl.platform] ?? pl.platform}: fill in ${ph}.` });
     if (pl.platform === "youtube" && !pl.ytTitle?.trim()) f.push({ code: "yt_title", message: "YouTube: title is missing." });
     const fmt = pl.format?.toLowerCase() ?? "";
     if (VIDEO_FORMATS.includes(fmt) && !p.media.some((m) => m.kind === "video"))
-      f.push({ code: "media_shape", message: `${pl.platform} ${fmt}: needs a video.` });
+      f.push({ code: "media_shape", message: `${NAME[pl.platform] ?? pl.platform} ${fmt}: needs a video.` });
     if (COVER_FORMATS.includes(fmt) && !p.media.some((m) => m.kind === "cover"))
-      f.push({ code: "cover", message: `${pl.platform} ${fmt}: needs a cover image.` });
+      f.push({ code: "cover", message: `${NAME[pl.platform] ?? pl.platform} ${fmt}: needs a cover image.` });
   }
   if (p.media.length === 0) f.push({ code: "media", message: "Attach media or a Drive link." });
   for (const t of p.requiredTags) if (!p.tags.includes(t)) f.push({ code: "tag", message: `Missing tag ${t}.` });

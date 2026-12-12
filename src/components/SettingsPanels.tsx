@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { LogOut } from "lucide-react";
 import { addAllowedEmail, setEmailActive, signOut, updateSetting } from "@/lib/actions";
 import type { AllowedEmailRow, Settings } from "@/lib/types";
@@ -22,6 +22,8 @@ export function SettingsPanels({ settings, allowed, me, readOnly }: { settings: 
   const [s, setS] = useState(settings);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
+  // Confirmations fade on their own.
+  useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 4000); return () => clearTimeout(t); }, [msg]);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const save = (key: keyof Settings, value: unknown) => start(async () => { const r = await updateSetting(key, value); setMsg(r.ok ? "Saved." : r.error ?? "Couldn't save."); });

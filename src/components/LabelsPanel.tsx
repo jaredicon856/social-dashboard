@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { renamePhase, saveLabels } from "@/lib/actions";
 import { DEFAULT_LABELS, type KindKey, type Labels } from "@/lib/labels";
@@ -13,6 +13,8 @@ export function LabelsPanel({ labels, readOnly }: { labels: Labels; readOnly: bo
   const [l, setL] = useState<Labels>(labels);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
+  // Confirmations fade on their own.
+  useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 4000); return () => clearTimeout(t); }, [msg]);
   const [orig] = useState(labels.phases.map((p) => p.name));
 
   const dirty = JSON.stringify(l) !== JSON.stringify(labels);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { deleteHashtagSet, saveHashtagSet, updateSetting } from "@/lib/actions";
 import type { HashtagSetRow } from "@/lib/types";
@@ -10,6 +10,8 @@ import { Card, btn, field } from "./ui";
 export function HashtagPanel({ sets, defaultId, readOnly }: { sets: HashtagSetRow[]; defaultId: string | null; readOnly: boolean }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
+  // Confirmations fade on their own.
+  useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 4000); return () => clearTimeout(t); }, [msg]);
   const [name, setName] = useState("");
   const [tags, setTags] = useState("");
   const parse = (v: string) => v.split(/[\s,]+/).filter(Boolean);
