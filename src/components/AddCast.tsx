@@ -21,7 +21,7 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
       <Dialog.Trigger className={btn.primary}><Plus size={17} /> Add cast member</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-ink/40" />
-        <Dialog.Content aria-describedby={undefined} className="fixed z-[70] bg-bg outline-none inset-x-0 bottom-0 rounded-t-[28px] p-5 pb-8 md:inset-auto md:left-1/2 md:top-1/2 md:w-[480px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[28px] max-h-[92dvh] overflow-y-auto animate-[rise_.2s_ease-out]">
+        <Dialog.Content aria-describedby={undefined} className="fixed z-[70] bg-bg outline-none inset-x-0 bottom-0 rounded-t-[28px] overflow-hidden md:inset-auto md:left-1/2 md:top-1/2 md:w-[min(720px,94vw)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[28px] animate-[rise_.2s_ease-out]"><div className="max-h-[92dvh] overflow-y-auto p-6 pb-8 md:p-8">
           <div className="flex items-center justify-between mb-1">
             <Dialog.Title className="display text-2xl font-semibold">Add cast member</Dialog.Title>
             <Dialog.Close className="grid size-10 place-items-center rounded-full hover:bg-black/5" aria-label="Close"><X size={20} /></Dialog.Close>
@@ -59,21 +59,22 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
             )}
             <fieldset>
               <legend className="label">Social links <span className="font-normal normal-case tracking-normal text-muted">(optional, for cross posting and tagging)</span></legend>
-              <div className="space-y-2">
+              <div className="grid gap-2 sm:grid-cols-2">
                 {PROFILE_FIELDS.map((p) => (
-                  <input key={p.key} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" aria-label={`${p.label} link`} placeholder={`${p.label}: ${p.example}`} value={f.handles[p.key] ?? ""}
-                    onChange={(e) => setF({ ...f, handles: { ...f.handles, [p.key]: e.target.value } })} className={field} />
+                  <label key={p.key} className="block"><span className="mb-1 block text-xs font-semibold text-muted">{p.label}</span>
+                    <input type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder={p.example} value={f.handles[p.key] ?? ""}
+                      onChange={(e) => setF({ ...f, handles: { ...f.handles, [p.key]: e.target.value } })} className={field} /></label>
                 ))}
               </div>
             </fieldset>
             <label className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
               <input type="checkbox" checked={f.upsell} onChange={(e) => setF({ ...f, upsell: e.target.checked })} className="size-5 accent-[var(--accent)]" />
-              Booked the Jason Blair podcast upsell
+              <span>Also add the Jason Blair podcast clip <span className="text-muted">(only for speakers who booked that upsell)</span></span>
             </label>
             {err && <p role="alert" className="rounded-xl bg-hot-soft px-4 py-2.5 text-sm text-hot">{err}</p>}
             <button disabled={pending || readOnly} className={clsx(btn.primary, "w-full h-12")}>{readOnly ? "Demo is read-only" : pending ? "Building the plan…" : "Create plan"}</button>
           </form>
-        </Dialog.Content>
+        </div></Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
