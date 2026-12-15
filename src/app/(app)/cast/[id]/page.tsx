@@ -8,6 +8,7 @@ import { OpenPost } from "@/components/OpenPost";
 import { EpisodeDate } from "@/components/EpisodeDate";
 import { EditCast } from "@/components/EditCast";
 import { NewPostButton } from "@/components/CreatePost";
+import { PROFILE_FIELDS } from "@/lib/socialUrls";
 import { Card, KindDot, Platforms, StatusBadge } from "@/components/ui";
 
 const ORDER = ["Prep", "Approve", "Pre-episode / Press", "Episode", "Post-episode", "Upsell", "Review"];
@@ -46,7 +47,11 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
           {m.episode_date && <EpisodeDate castId={m.id} date={m.episode_date} readOnly={w.readOnly} />}
           <div className="mt-3"><EditCast member={m} seasons={w.seasons} cohorts={w.cohorts} readOnly={w.readOnly} /></div>
         </div>
-        {Object.values(m.handles ?? {}).some(Boolean) && <p className="mt-3 text-sm text-white/80">{Object.values(m.handles).filter(Boolean).join("  ·  ")}</p>}
+        {PROFILE_FIELDS.some((p) => m.handles?.[p.key]) && (
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/90">
+            {PROFILE_FIELDS.filter((p) => m.handles?.[p.key]).map((p) => <a key={p.key} href={m.handles[p.key]} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/40 underline-offset-2 hover:decoration-white">{p.label}</a>)}
+          </p>
+        )}
       </Card>
 
       <div className="flex items-center justify-between">

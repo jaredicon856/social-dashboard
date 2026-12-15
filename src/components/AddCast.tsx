@@ -7,6 +7,7 @@ import clsx from "clsx";
 import { Plus, X } from "lucide-react";
 import { createCast } from "@/lib/actions";
 import { cohortLabel } from "@/lib/ui";
+import { PROFILE_FIELDS } from "@/lib/socialUrls";
 import { btn, field } from "./ui";
 
 export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { seasons: { id: string; name: string }[]; templates?: { id: string; name: string }[]; cohorts?: { id: string; name: string; season_id: string }[]; readOnly: boolean }) {
@@ -14,13 +15,13 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
-  const [f, setF] = useState({ name: "", business: "", date: "", season: seasons[0]?.id ?? "", cohort: "", template: "", upsell: false });
+  const [f, setF] = useState({ name: "", business: "", date: "", season: seasons[0]?.id ?? "", cohort: "", template: "", upsell: false, handles: {} as Record<string, string> });
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger className={btn.primary}><Plus size={17} /> Add cast member</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-ink/40" />
-        <Dialog.Content aria-describedby={undefined} className="fixed z-[70] bg-bg outline-none inset-x-0 bottom-0 rounded-t-[28px] p-5 pb-8 md:inset-auto md:left-1/2 md:top-1/2 md:w-[480px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[28px] animate-[rise_.2s_ease-out]">
+        <Dialog.Content aria-describedby={undefined} className="fixed z-[70] bg-bg outline-none inset-x-0 bottom-0 rounded-t-[28px] p-5 pb-8 md:inset-auto md:left-1/2 md:top-1/2 md:w-[480px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[28px] max-h-[92dvh] overflow-y-auto animate-[rise_.2s_ease-out]">
           <div className="flex items-center justify-between mb-1">
             <Dialog.Title className="display text-2xl font-semibold">Add cast member</Dialog.Title>
             <Dialog.Close className="grid size-10 place-items-center rounded-full hover:bg-black/5" aria-label="Close"><X size={20} /></Dialog.Close>
@@ -29,7 +30,7 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
           <form className="space-y-4" onSubmit={(e) => {
             e.preventDefault();
             start(async () => {
-              const r = await createCast({ name: f.name, business: f.business, episodeDate: f.date, seasonId: f.season || null, cohortId: f.cohort || null, templateId: f.template || null, includeOptional: f.upsell });
+              const r = await createCast({ name: f.name, business: f.business, episodeDate: f.date, seasonId: f.season || null, cohortId: f.cohort || null, templateId: f.template || null, includeOptional: f.upsell, handles: f.handles });
               if (!r.ok) return setErr(r.error ?? "Couldn't add them.");
               setOpen(false);
               router.push(`/cast/${r.id}`);
@@ -56,6 +57,15 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
                   {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select></label>
             )}
+            <fieldset>
+              <legend className="label">Social links <span className="font-normal normal-case tracking-normal text-muted">(optional, for cross posting and tagging)</span></legend>
+              <div className="space-y-2">
+                {PROFILE_FIELDS.map((p) => (
+                  <input key={p.key} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" aria-label={`${p.label} link`} placeholder={`${p.label}: ${p.example}`} value={f.handles[p.key] ?? ""}
+                    onChange={(e) => setF({ ...f, handles: { ...f.handles, [p.key]: e.target.value } })} className={field} />
+                ))}
+              </div>
+            </fieldset>
             <label className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
               <input type="checkbox" checked={f.upsell} onChange={(e) => setF({ ...f, upsell: e.target.checked })} className="size-5 accent-[var(--accent)]" />
               Booked the Jason Blair podcast upsell

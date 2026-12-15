@@ -5,11 +5,10 @@ import clsx from "clsx";
 import { Pencil } from "lucide-react";
 import { updateCast } from "@/lib/actions";
 import { cohortLabel } from "@/lib/ui";
+import { PROFILE_FIELDS } from "@/lib/socialUrls";
 import type { CastRow, CohortRow, SeasonRow } from "@/lib/types";
 import { Modal } from "./SeasonTools";
 import { btn, field } from "./ui";
-
-const HANDLES = [["instagram", "Instagram"], ["facebook", "Facebook"], ["youtube", "YouTube"], ["linkedin", "LinkedIn"]] as const;
 
 /** Edit a cast member's details. The episode date has its own control on the page, since it moves the plan. */
 export function EditCast({ member, seasons, cohorts, readOnly }: { member: CastRow; seasons: SeasonRow[]; cohorts: CohortRow[]; readOnly: boolean }) {
@@ -44,10 +43,10 @@ export function EditCast({ member, seasons, cohorts, readOnly }: { member: CastR
             </select></label>
         </div>
         <fieldset>
-          <legend className="label">Handles</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {HANDLES.map(([k, label]) => (
-              <input key={k} aria-label={`${label} handle`} placeholder={`${label} @handle`} value={f.handles[k] ?? ""} onChange={(e) => setF({ ...f, handles: { ...f.handles, [k]: e.target.value } })} className={field} />
+          <legend className="label">Social links</legend>
+          <div className="space-y-2">
+            {PROFILE_FIELDS.map((p) => (
+              <input key={p.key} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" aria-label={`${p.label} link`} placeholder={`${p.label}: ${p.example}`} value={f.handles[p.key] ?? ""} onChange={(e) => setF({ ...f, handles: { ...f.handles, [p.key]: e.target.value } })} className={field} />
             ))}
           </div>
         </fieldset>

@@ -13,6 +13,7 @@ import type { Labels } from "./labels";
 import { toEngineStep, timeFor } from "./seed/build";
 import { PLATFORM_NAME } from "./fieldNames";
 import { fmtDate, fmtTime } from "./ui";
+import { cleanProfileUrls } from "./socialUrls";
 import type { CycleRow, EditLogRow, HashtagSetRow, PlatformRow, PostRow, StatusLogRow, StepRow } from "./types";
 import { DEFAULT_SETTINGS } from "./data";
 
@@ -263,10 +264,12 @@ export async function createPost(input: {
 
 /* ---------- cast members ---------- */
 
-export async function createCast(input: { name: string; business?: string; episodeDate: string; seasonId?: string | null; cohortId?: string | null; templateId?: string | null; includeOptional?: boolean }): Promise<Result> {
+export async function createCast(input: { name: string; business?: string; episodeDate: string; seasonId?: string | null; cohortId?: string | null; templateId?: string | null; includeOptional?: boolean; handles?: Record<string, string> }): Promise<Result> {
   return (await guard(async () => {
     const sb = await db();
     if (!input.name.trim() || !input.episodeDate) return fail("Name and episode date are required.");
+    const links = cleanProfileUrls(input.handles);
+    if (links.error) return fail(links.error);
     const { data: tpl } = input.templateId
       ? await sb.from("social_templates").select("id").eq("id", input.templateId).eq("kind", "speaker_cycle").single()
       : await sb.from("social_templates").select("id").eq("kind", "speaker_cycle").eq("active", true).order("updated_at").limit(1).single();
@@ -274,7 +277,7 @@ export async function createCast(input: { name: string; business?: string; episo
     const { data: steps } = await sb.from("social_template_steps").select("*").eq("template_id", tpl.id);
     const { data: season } = input.seasonId ? await sb.from("social_seasons").select("number").eq("id", input.seasonId).single() : { data: null };
     const { data: cast, error } = await sb.from("social_cast_members").insert({
-      name: input.name.trim(), business: input.business?.trim() || null, season_id: input.seasonId || null, cohort_id: input.cohortId || null, episode_date: input.episodeDate,
+      name: input.name.trim(), business: input.business?.trim() || null, season_id: input.seasonId || null, cohort_id: input.cohortId || null, episode_date: input.episodeDate, handles: links.urls,
     }).select("id").single();
     if (error) return fail(error.message);
     const { data: cycle } = await sb.from("social_cycles").insert({ kind: "cast", template_id: tpl.id, cast_member_id: cast.id, anchor_date: input.episodeDate }).select("id").single();
@@ -684,7 +687,9 @@ export async function updateCast(id: string, patch: CastPatch): Promise<Result> 
       if (!c) return fail("Cohort not found.");
       if ((patch.season_id ?? cur.season_id) !== c.season_id) return fail("That cohort belongs to a different season.");
     }
-    const handles = patch.handles && Object.fromEntries(Object.entries(patch.handles).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+    const links = patch.handles ? cleanProfileUrls(patch.handles) : null;
+    if (links?.error) return fail(links.error);
+    const handles = links?.urls;
     const update: Record<string, unknown> = {};
     if (name) update.name = name;
     if (patch.business !== undefined) update.business = patch.business?.trim() || null;
