@@ -79,7 +79,6 @@ export interface CastRow {
   episode_date: string | null;
   episode_date_confirmed: boolean;
   handles: Record<string, string>;
-  tagging_notes?: string | null;
 }
 export interface CycleRow {
   id: string;

@@ -264,7 +264,7 @@ export async function createPost(input: {
 
 /* ---------- cast members ---------- */
 
-export async function createCast(input: { name: string; business?: string; episodeDate: string; seasonId?: string | null; cohortId?: string | null; templateId?: string | null; includeOptional?: boolean; handles?: Record<string, string>; taggingNotes?: string }): Promise<Result> {
+export async function createCast(input: { name: string; business?: string; episodeDate: string; seasonId?: string | null; cohortId?: string | null; templateId?: string | null; includeOptional?: boolean; handles?: Record<string, string> }): Promise<Result> {
   return (await guard(async () => {
     const sb = await db();
     if (!input.name.trim() || !input.episodeDate) return fail("Name and episode date are required.");
@@ -277,7 +277,7 @@ export async function createCast(input: { name: string; business?: string; episo
     const { data: steps } = await sb.from("social_template_steps").select("*").eq("template_id", tpl.id);
     const { data: season } = input.seasonId ? await sb.from("social_seasons").select("number").eq("id", input.seasonId).single() : { data: null };
     const { data: cast, error } = await sb.from("social_cast_members").insert({
-      name: input.name.trim(), business: input.business?.trim() || null, season_id: input.seasonId || null, cohort_id: input.cohortId || null, episode_date: input.episodeDate, handles: links.urls, tagging_notes: input.taggingNotes?.trim() || null,
+      name: input.name.trim(), business: input.business?.trim() || null, season_id: input.seasonId || null, cohort_id: input.cohortId || null, episode_date: input.episodeDate, handles: links.urls,
     }).select("id").single();
     if (error) return fail(error.message);
     const { data: cycle } = await sb.from("social_cycles").insert({ kind: "cast", template_id: tpl.id, cast_member_id: cast.id, anchor_date: input.episodeDate }).select("id").single();
@@ -672,7 +672,7 @@ export async function deleteTemplate(id: string): Promise<Result> {
 
 /* ---------- edit anything after it is created ---------- */
 
-export interface CastPatch { name?: string; business?: string | null; season_id?: string | null; cohort_id?: string | null; handles?: Record<string, string>; tagging_notes?: string | null }
+export interface CastPatch { name?: string; business?: string | null; season_id?: string | null; cohort_id?: string | null; handles?: Record<string, string> }
 
 /** Edit a cast member. A new name also updates the titles of their posts. */
 export async function updateCast(id: string, patch: CastPatch): Promise<Result> {
@@ -696,7 +696,6 @@ export async function updateCast(id: string, patch: CastPatch): Promise<Result> 
     if (patch.season_id !== undefined) update.season_id = patch.season_id || null;
     if (patch.cohort_id !== undefined) update.cohort_id = patch.cohort_id || null;
     if (handles) update.handles = handles;
-    if (patch.tagging_notes !== undefined) update.tagging_notes = patch.tagging_notes?.trim() || null;
     const { error } = await sb.from("social_cast_members").update(update).eq("id", id);
     if (error) return fail(error.message);
     if (name && name !== cur.name) {

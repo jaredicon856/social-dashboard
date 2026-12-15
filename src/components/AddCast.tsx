@@ -15,7 +15,7 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
-  const [f, setF] = useState({ name: "", business: "", date: "", season: seasons[0]?.id ?? "", cohort: "", template: "", upsell: false, handles: {} as Record<string, string>, notes: "" });
+  const [f, setF] = useState({ name: "", business: "", date: "", season: seasons[0]?.id ?? "", cohort: "", template: "", upsell: false, handles: {} as Record<string, string> });
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger className={btn.primary}><Plus size={17} /> Add cast member</Dialog.Trigger>
@@ -30,7 +30,7 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
           <form className="space-y-4" onSubmit={(e) => {
             e.preventDefault();
             start(async () => {
-              const r = await createCast({ name: f.name, business: f.business, episodeDate: f.date, seasonId: f.season || null, cohortId: f.cohort || null, templateId: f.template || null, includeOptional: f.upsell, handles: f.handles, taggingNotes: f.notes });
+              const r = await createCast({ name: f.name, business: f.business, episodeDate: f.date, seasonId: f.season || null, cohortId: f.cohort || null, templateId: f.template || null, includeOptional: f.upsell, handles: f.handles });
               if (!r.ok) return setErr(r.error ?? "Couldn't add them.");
               setOpen(false);
               router.push(`/cast/${r.id}`);
@@ -68,8 +68,6 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
               </div>
               <p className="mt-1.5 text-xs text-muted">An @handle works for Instagram, TikTok, X and YouTube. Two accounts on one platform? Separate them with |.</p>
             </fieldset>
-            <label className="block"><span className="label">Notes for tagging <span className="font-normal normal-case tracking-normal text-muted">(optional)</span></span>
-              <textarea rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="e.g. Instagram is the company account. Tag him personally on LinkedIn." className={field} /></label>
             <label className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
               <input type="checkbox" checked={f.upsell} onChange={(e) => setF({ ...f, upsell: e.target.checked })} className="size-5 accent-[var(--accent)]" />
               <span>Also add the Jason Blair podcast clip <span className="text-muted">(only for speakers who booked that upsell)</span></span>

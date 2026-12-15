@@ -13,7 +13,7 @@ import { btn, field } from "./ui";
 /** Edit a cast member's details. The episode date has its own control on the page, since it moves the plan. */
 export function EditCast({ member, seasons, cohorts, readOnly }: { member: CastRow; seasons: SeasonRow[]; cohorts: CohortRow[]; readOnly: boolean }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ name: member.name, business: member.business ?? "", season: member.season_id ?? "", cohort: member.cohort_id ?? "", handles: member.handles ?? {}, notes: member.tagging_notes ?? "" });
+  const [f, setF] = useState({ name: member.name, business: member.business ?? "", season: member.season_id ?? "", cohort: member.cohort_id ?? "", handles: member.handles ?? {} });
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (readOnly) return null;
@@ -24,7 +24,7 @@ export function EditCast({ member, seasons, cohorts, readOnly }: { member: CastR
       <form className="space-y-4" onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const r = await updateCast(member.id, { name: f.name, business: f.business || null, season_id: f.season || null, cohort_id: f.cohort || null, handles: f.handles, tagging_notes: f.notes || null });
+          const r = await updateCast(member.id, { name: f.name, business: f.business || null, season_id: f.season || null, cohort_id: f.cohort || null, handles: f.handles });
           if (!r.ok) return setErr(r.error ?? "Couldn't save.");
           setOpen(false);
         });
@@ -52,8 +52,6 @@ export function EditCast({ member, seasons, cohorts, readOnly }: { member: CastR
           </div>
           <p className="mt-1.5 text-xs text-muted">An @handle works for Instagram, TikTok, X and YouTube. Two accounts on one platform? Separate them with |.</p>
         </fieldset>
-        <label className="block"><span className="label">Notes for tagging</span>
-          <textarea rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="e.g. Instagram is the company account. Tag him personally on LinkedIn." className={field} /></label>
         {err && <p role="alert" className="rounded-xl bg-hot-soft px-4 py-2.5 text-sm text-hot">{err}</p>}
         <button disabled={pending} className={clsx(btn.primary, "w-full h-12")}>{pending ? "Saving…" : "Save changes"}</button>
       </form>

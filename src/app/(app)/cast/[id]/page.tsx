@@ -57,7 +57,6 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
             ))}
           </div>
         )}
-        {m.tagging_notes && <p className="mt-4 rounded-xl bg-white/15 px-4 py-3 text-sm"><span className="block text-xs font-semibold uppercase tracking-wider text-white/70">Notes for tagging</span>{m.tagging_notes}</p>}
       </Card>
 
       <div className="flex items-center justify-between">

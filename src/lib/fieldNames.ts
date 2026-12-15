@@ -5,7 +5,7 @@ export const FIELD_NAME: Record<string, string> = {
   post_type: "post type", phase: "phase", hashtag_set_id: "hashtag set", source_footage: "source footage", sop_ref: "SOP", manual_post: "manual posting",
   date_locked: "date lock", caption: "caption", yt_title: "YouTube title", yt_description: "YouTube description", yt_playlist: "YouTube playlist",
   yt_tags: "YouTube tags", episode_date: "episode date", start_date: "start date", start_date_confirmed: "start date confirmed",
-  episode_date_confirmed: "episode date confirmed", offset_days: "days from the anchor date", business: "business", handles: "social links", tagging_notes: "tagging notes",
+  episode_date_confirmed: "episode date confirmed", offset_days: "days from the anchor date", business: "business", handles: "social links",
 };
 
 export const PLATFORM_NAME: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", youtube: "YouTube", linkedin: "LinkedIn" };
