@@ -19,9 +19,9 @@ export function EditCast({ member, seasons, cohorts, readOnly }: { member: CastR
   if (readOnly) return null;
   const options = cohorts.filter((c) => c.season_id === f.season);
   return (
-    <Modal title="Edit cast member" open={open} setOpen={setOpen}
+    <Modal wide title="Edit cast member" open={open} setOpen={setOpen}
       trigger={<button className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/15 px-3 text-[13px] font-semibold text-white hover:bg-white/25"><Pencil size={14} /> Edit details</button>}>
-      <form className="max-h-[70dvh] space-y-4 overflow-y-auto pr-1" onSubmit={(e) => {
+      <form className="space-y-4" onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
           const r = await updateCast(member.id, { name: f.name, business: f.business || null, season_id: f.season || null, cohort_id: f.cohort || null, handles: f.handles, tagging_notes: f.notes || null });
@@ -44,9 +44,9 @@ export function EditCast({ member, seasons, cohorts, readOnly }: { member: CastR
         </div>
         <fieldset>
           <legend className="label">Social links</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="space-y-2.5">
             {PROFILE_FIELDS.map((p) => (
-              <label key={p.key} className="block"><span className="mb-1 block text-xs font-semibold text-muted">{p.label}</span>
+              <label key={p.key} className="block"><span className="mb-1 block text-sm font-semibold text-muted">{p.label}</span>
                 <input type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder={p.example} value={f.handles[p.key] ?? ""} onChange={(e) => setF({ ...f, handles: { ...f.handles, [p.key]: e.target.value } })} className={field} /></label>
             ))}
           </div>

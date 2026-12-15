@@ -7,18 +7,21 @@ import { CalendarClock, Plus, X } from "lucide-react";
 import { addCohort, addSeason, rebuildReveals, updateSetting } from "@/lib/actions";
 import { btn, field } from "./ui";
 
-export function Modal({ title, trigger, children, open, setOpen }: { title: string; trigger: React.ReactNode; children: React.ReactNode; open: boolean; setOpen: (o: boolean) => void }) {
+export function Modal({ title, trigger, children, open, setOpen, wide }: { title: string; trigger: React.ReactNode; children: React.ReactNode; open: boolean; setOpen: (o: boolean) => void; wide?: boolean }) {
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[60] bg-ink/40" />
-        <Dialog.Content aria-describedby={undefined} className="fixed z-[70] bg-bg outline-none inset-x-0 bottom-0 rounded-t-[28px] p-5 pb-8 md:inset-auto md:left-1/2 md:top-1/2 md:w-[440px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[28px] animate-[rise_.2s_ease-out]">
-          <div className="flex items-center justify-between mb-4">
-            <Dialog.Title className="display text-2xl font-semibold">{title}</Dialog.Title>
-            <Dialog.Close className="grid size-10 place-items-center rounded-full hover:bg-black/5" aria-label="Close"><X size={20} /></Dialog.Close>
+        <Dialog.Content aria-describedby={undefined} className={clsx("fixed z-[70] bg-bg outline-none inset-x-0 bottom-0 rounded-t-[28px] md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[28px] animate-[rise_.2s_ease-out]",
+          wide ? "overflow-hidden md:w-[min(760px,94vw)]" : "p-5 pb-8 md:w-[440px]")}>
+          <div className={wide ? "max-h-[92dvh] overflow-y-auto p-6 pb-8 md:p-8" : undefined}>
+            <div className="flex items-center justify-between mb-4">
+              <Dialog.Title className={clsx("display font-semibold", wide ? "text-3xl" : "text-2xl")}>{title}</Dialog.Title>
+              <Dialog.Close className="grid size-10 place-items-center rounded-full hover:bg-black/5" aria-label="Close"><X size={20} /></Dialog.Close>
+            </div>
+            {children}
           </div>
-          {children}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
