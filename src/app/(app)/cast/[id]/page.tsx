@@ -48,7 +48,7 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
           <div className="mt-3"><EditCast member={m} seasons={w.seasons} cohorts={w.cohorts} readOnly={w.readOnly} /></div>
         </div>
         {PROFILE_FIELDS.some((p) => m.handles?.[p.key]) && (
-          <div className="mt-4 grid gap-x-6 gap-y-1.5 text-sm text-white/90 sm:grid-cols-2">
+          <div className="mt-4 space-y-1.5 text-sm text-white/90">
             {PROFILE_FIELDS.filter((p) => m.handles?.[p.key]).map((p) => (
               <p key={p.key} className="flex flex-wrap items-baseline gap-x-2">
                 <span className="w-20 shrink-0 text-xs font-semibold uppercase tracking-wider text-white/70">{p.label}</span>
