@@ -13,7 +13,7 @@ import { btn, field } from "./ui";
 /** Edit a cast member's details. The episode date has its own control on the page, since it moves the plan. */
 export function EditCast({ member, seasons, cohorts, readOnly }: { member: CastRow; seasons: SeasonRow[]; cohorts: CohortRow[]; readOnly: boolean }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ name: member.name, business: member.business ?? "", season: member.season_id ?? "", cohort: member.cohort_id ?? "", handles: member.handles ?? {} });
+  const [f, setF] = useState({ name: member.name, business: member.business ?? "", season: member.season_id ?? "", cohort: member.cohort_id ?? "", handles: member.handles ?? {}, notes: member.tagging_notes ?? "" });
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (readOnly) return null;
@@ -24,7 +24,7 @@ export function EditCast({ member, seasons, cohorts, readOnly }: { member: CastR
       <form className="max-h-[70dvh] space-y-4 overflow-y-auto pr-1" onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const r = await updateCast(member.id, { name: f.name, business: f.business || null, season_id: f.season || null, cohort_id: f.cohort || null, handles: f.handles });
+          const r = await updateCast(member.id, { name: f.name, business: f.business || null, season_id: f.season || null, cohort_id: f.cohort || null, handles: f.handles, tagging_notes: f.notes || null });
           if (!r.ok) return setErr(r.error ?? "Couldn't save.");
           setOpen(false);
         });
@@ -44,12 +44,16 @@ export function EditCast({ member, seasons, cohorts, readOnly }: { member: CastR
         </div>
         <fieldset>
           <legend className="label">Social links</legend>
-          <div className="space-y-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             {PROFILE_FIELDS.map((p) => (
-              <input key={p.key} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" aria-label={`${p.label} link`} placeholder={`${p.label}: ${p.example}`} value={f.handles[p.key] ?? ""} onChange={(e) => setF({ ...f, handles: { ...f.handles, [p.key]: e.target.value } })} className={field} />
+              <label key={p.key} className="block"><span className="mb-1 block text-xs font-semibold text-muted">{p.label}</span>
+                <input type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder={p.example} value={f.handles[p.key] ?? ""} onChange={(e) => setF({ ...f, handles: { ...f.handles, [p.key]: e.target.value } })} className={field} /></label>
             ))}
           </div>
+          <p className="mt-1.5 text-xs text-muted">An @handle works for Instagram, TikTok, X and YouTube. Two accounts on one platform? Separate them with |.</p>
         </fieldset>
+        <label className="block"><span className="label">Notes for tagging</span>
+          <textarea rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="e.g. Instagram is the company account. Tag him personally on LinkedIn." className={field} /></label>
         {err && <p role="alert" className="rounded-xl bg-hot-soft px-4 py-2.5 text-sm text-hot">{err}</p>}
         <button disabled={pending} className={clsx(btn.primary, "w-full h-12")}>{pending ? "Saving…" : "Save changes"}</button>
       </form>

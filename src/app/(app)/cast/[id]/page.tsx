@@ -8,7 +8,7 @@ import { OpenPost } from "@/components/OpenPost";
 import { EpisodeDate } from "@/components/EpisodeDate";
 import { EditCast } from "@/components/EditCast";
 import { NewPostButton } from "@/components/CreatePost";
-import { PROFILE_FIELDS } from "@/lib/socialUrls";
+import { PROFILE_FIELDS, accountLabel, splitAccounts } from "@/lib/socialUrls";
 import { Card, KindDot, Platforms, StatusBadge } from "@/components/ui";
 
 const ORDER = ["Prep", "Approve", "Pre-episode / Press", "Episode", "Post-episode", "Upsell", "Review"];
@@ -48,10 +48,16 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
           <div className="mt-3"><EditCast member={m} seasons={w.seasons} cohorts={w.cohorts} readOnly={w.readOnly} /></div>
         </div>
         {PROFILE_FIELDS.some((p) => m.handles?.[p.key]) && (
-          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/90">
-            {PROFILE_FIELDS.filter((p) => m.handles?.[p.key]).map((p) => <a key={p.key} href={m.handles[p.key]} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/40 underline-offset-2 hover:decoration-white">{p.label}</a>)}
-          </p>
+          <div className="mt-4 grid gap-x-6 gap-y-1.5 text-sm text-white/90 sm:grid-cols-2">
+            {PROFILE_FIELDS.filter((p) => m.handles?.[p.key]).map((p) => (
+              <p key={p.key} className="flex flex-wrap items-baseline gap-x-2">
+                <span className="w-20 shrink-0 text-xs font-semibold uppercase tracking-wider text-white/70">{p.label}</span>
+                {splitAccounts(m.handles[p.key]).map((u) => <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-white/40 underline-offset-2 hover:decoration-white">{accountLabel(u)}</a>)}
+              </p>
+            ))}
+          </div>
         )}
+        {m.tagging_notes && <p className="mt-4 rounded-xl bg-white/15 px-4 py-3 text-sm"><span className="block text-xs font-semibold uppercase tracking-wider text-white/70">Notes for tagging</span>{m.tagging_notes}</p>}
       </Card>
 
       <div className="flex items-center justify-between">
