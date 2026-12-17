@@ -54,8 +54,18 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
   const [earlier, setEarlier] = useState(false);
   // Opens on the current week. Pick other dates, or "All dates", to see more.
   const [range, setRange] = useState<{ from: string; to: string } | null>(() => { const m = mondayOf(today); return { from: m, to: addDays(m, 6) }; });
-  const shift = (dir: 1 | -1) => setRange((r) => { if (!r) return r; const span = diffDays(r.to, r.from) + 1; return { from: addDays(r.from, dir * span), to: addDays(r.to, dir * span) }; });
   const monthEnd = (d: string) => { const [y, m] = d.split("-").map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
+  const addMonths = (d: string, n: number) => { const [y, m] = d.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10); };
+  // A week range moves by weeks and a whole-month range by calendar months, so the button and the arrows match what you picked.
+  const mode: "week" | "month" | "custom" = !range ? "custom" : range.from === mondayOf(range.from) && diffDays(range.to, range.from) === 6 ? "week" : range.from.endsWith("-01") && range.to === monthEnd(range.from) ? "month" : "custom";
+  const thisMode = () => setRange(mode === "month" ? { from: `${today.slice(0, 8)}01`, to: monthEnd(today) } : mode === "week" ? { from: mondayOf(today), to: addDays(mondayOf(today), 6) } : range && { from: today, to: addDays(today, diffDays(range.to, range.from)) });
+  const shift = (dir: 1 | -1) => setRange((r) => {
+    if (!r) return r;
+    if (mode === "month") { const from = addMonths(r.from, dir); return { from, to: monthEnd(from) }; }
+    const span = diffDays(r.to, r.from) + 1;
+    return { from: addDays(r.from, dir * span), to: addDays(r.to, dir * span) };
+  });
+  const rangeLabel = !range ? "All dates" : mode === "month" ? fmtDate(range.from, { month: "long", year: "numeric" }) : `${fmtDate(range.from, { month: "short", day: "numeric" })} to ${fmtDate(range.to, { month: "short", day: "numeric", year: "numeric" })}`;
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<"date" | "status" | "cast" | "owner">("date");
   const [bulk, setBulk] = useState<null | "reject" | "owner" | "date">(null);
@@ -173,7 +183,8 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
       {view !== "calendar" && (
         <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Dates shown">
           <button aria-label="Earlier dates" disabled={!range} onClick={() => shift(-1)} className={clsx(btn.small, "w-9 !px-0")}><ChevronLeft size={18} /></button>
-          <button onClick={() => { const m = mondayOf(today); setRange({ from: m, to: addDays(m, 6) }); }} className={btn.small}>This week</button>
+          <button disabled={!range} onClick={thisMode} className={btn.small}>{mode === "month" ? "This month" : mode === "week" ? "This week" : "Today"}</button>
+          <span className="min-w-[130px] text-sm font-semibold">{rangeLabel}</span>
           <button aria-label="Later dates" disabled={!range} onClick={() => shift(1)} className={clsx(btn.small, "w-9 !px-0")}><ChevronRight size={18} /></button>
           <label className="flex items-center gap-1.5 text-[13px] text-muted">From
             <input type="date" value={range?.from ?? ""} onChange={(e) => e.target.value && setRange((r) => ({ from: e.target.value, to: r && r.to >= e.target.value ? r.to : e.target.value }))} className={clsx(field, "!w-auto !py-1 h-9 !text-[13px]")} /></label>
