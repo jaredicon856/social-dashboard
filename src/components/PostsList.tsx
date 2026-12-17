@@ -58,7 +58,6 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
   const addMonths = (d: string, n: number) => { const [y, m] = d.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10); };
   // A week range moves by weeks and a whole-month range by calendar months, so the button and the arrows match what you picked.
   const mode: "week" | "month" | "custom" = !range ? "custom" : range.from === mondayOf(range.from) && diffDays(range.to, range.from) === 6 ? "week" : range.from.endsWith("-01") && range.to === monthEnd(range.from) ? "month" : "custom";
-  const thisMode = () => setRange(mode === "month" ? { from: `${today.slice(0, 8)}01`, to: monthEnd(today) } : mode === "week" ? { from: mondayOf(today), to: addDays(mondayOf(today), 6) } : range && { from: today, to: addDays(today, diffDays(range.to, range.from)) });
   const shift = (dir: 1 | -1) => setRange((r) => {
     if (!r) return r;
     if (mode === "month") { const from = addMonths(r.from, dir); return { from, to: monthEnd(from) }; }
@@ -76,9 +75,9 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
   // A confirmation fades on its own. Lists of problems stay until dismissed.
   useEffect(() => { if (!msg || msg.list) return; const t = setTimeout(() => setMsg(null), 5000); return () => clearTimeout(t); }, [msg]);
 
-  const list = useMemo(() => rows.filter((r) => {
+  const pass = (r: Row, withRange: boolean) => {
     if (!tasks && r.kind === "task") return false;
-    if (range && chip !== "Late" && (r.date < range.from || r.date > range.to)) return false;
+    if (withRange && range && chip !== "Late" && (r.date < range.from || r.date > range.to)) return false;
     if (!range && !earlier && chip !== "Late" && r.date < addDays(today, -7)) return false;
     if (castId && r.castId !== castId) return false;
     if (platform && !r.platforms.includes(platform)) return false;
@@ -89,7 +88,14 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
     if (chip === "Late") return r.kind !== "task" && r.date <= addDays(today, 2) && !["Approved", "Scheduled", "Live", "Done"].includes(r.status);
     if (chip === "All") return true;
     return r.status === chip;
-  }), [rows, q, chip, castId, platform, scope, tasks, earlier, range, today, initial.phase]);
+  };
+  const list = useMemo(() => rows.filter((r) => pass(r, true)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, q, chip, castId, platform, scope, tasks, earlier, range, today, initial.phase]);
+  // The first date after the chosen range that still has a post, so an empty week can point to where the posts are.
+  const nextDate = useMemo(() => (range ? rows.filter((r) => pass(r, false) && r.date > range.to).map((r) => r.date).sort()[0] ?? null : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, q, chip, castId, platform, scope, tasks, range, today, initial.phase]);
 
   const groups = useMemo(() => {
     const keyOf = (r: Row) => sort === "date" ? r.date : sort === "status" ? r.status : sort === "cast" ? r.castName ?? "No cast member" : r.owner ?? "No owner";
@@ -183,7 +189,6 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
       {view !== "calendar" && (
         <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Dates shown">
           <button aria-label="Earlier dates" disabled={!range} onClick={() => shift(-1)} className={clsx(btn.small, "w-9 !px-0")}><ChevronLeft size={18} /></button>
-          <button disabled={!range} onClick={thisMode} className={btn.small}>{mode === "month" ? "This month" : mode === "week" ? "This week" : "Today"}</button>
           <span className="min-w-[130px] text-sm font-semibold">{rangeLabel}</span>
           <button aria-label="Later dates" disabled={!range} onClick={() => shift(1)} className={clsx(btn.small, "w-9 !px-0")}><ChevronRight size={18} /></button>
           <label className="flex items-center gap-1.5 text-[13px] text-muted">From
@@ -203,7 +208,15 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
       )}
       {msg && <div role="status" className="fixed inset-x-4 top-4 z-40 flex items-start gap-3 rounded-xl border border-[#ecd9a8] bg-sun-soft px-4 py-3 text-sm text-[#6b4700] shadow-lg md:inset-x-auto md:right-10 md:w-[460px]"><div className="flex-1"><p className="font-medium">{msg.text}</p>{msg.list && <ul className="mt-1 list-disc pl-5">{msg.list.slice(0, 6).map((m) => <li key={m}>{m}</li>)}</ul>}</div><button type="button" onClick={() => setMsg(null)} aria-label="Dismiss" className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-black/10"><X size={14} /></button></div>}
 
-      {view === "grid" ? <PostGrid groups={groups} sort={sort} today={today} range={range} open={open} /> : view === "calendar" ? (
+      {view !== "calendar" && range && list.length === 0 ? (
+        <Empty title={`No posts in ${rangeLabel}`}>
+          <span className="mt-1 block">{nextDate ? `The next one is on ${fmtDate(nextDate, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}.` : "There is nothing planned after these dates."}</span>
+          <span className="mt-3 flex flex-wrap justify-center gap-2">
+            {nextDate && <button onClick={() => { const m = mondayOf(nextDate); setRange({ from: m, to: addDays(m, 6) }); }} className={btn.primary}>Go to that week</button>}
+            <button onClick={() => setRange(null)} className={btn.small}>Show all dates</button>
+          </span>
+        </Empty>
+      ) : view === "grid" ? <PostGrid groups={groups} sort={sort} today={today} range={range} open={open} /> : view === "calendar" ? (
         <CalendarView posts={list.map((r) => ({ id: r.id, title: r.title, date: r.date, time: r.time, kind: r.kind, status: r.status, castId: r.castId, platforms: r.platforms, locked: false }))}
           cast={cast} today={today} readOnly={readOnly} lockCast={castId || undefined} />
       ) : groups.length === 0 ? <Empty title="No posts match">Try clearing a filter.</Empty> : (
