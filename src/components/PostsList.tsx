@@ -12,6 +12,7 @@ import { useOpenPost, usePostId } from "./OpenPost";
 import { KindDot, Platforms, StatusBadge, btn, field, Empty } from "./ui";
 import { NewPostButton } from "./CreatePost";
 import { CalendarView } from "./CalendarView";
+import { ConfirmDelete } from "./ConfirmDelete";
 import { useSignedUrls } from "./MediaManager";
 import { KIND_META, PLATFORM_LABEL } from "@/lib/ui";
 import type { MediaRow } from "@/lib/types";
@@ -198,6 +199,7 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
         </div>
       )}
 
+      <ConfirmDelete open={confirmDel} onOpenChange={setConfirmDel} busy={pending} what={`${sel.size} ${sel.size === 1 ? "post" : "posts"} and their files will be removed.`} onConfirm={removeSelected} />
       {sel.size > 0 && (
         <div className="fixed z-30 inset-x-3 bottom-[76px] md:bottom-6 md:left-[calc(16rem+2.5rem)] md:right-auto md:w-[640px] rounded-2xl bg-ink text-white p-2.5 pl-4 shadow-xl space-y-2" role="region" aria-label="Selected posts">
           {bulk && (
@@ -217,13 +219,7 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
             <button disabled={pending} onClick={() => setBulk("reject")} className="h-10 rounded-xl px-3.5 text-sm font-semibold bg-white/15 hover:bg-white/25 inline-flex items-center gap-1.5"><ThumbsDown size={15} /> Reject</button>
             <button disabled={pending} onClick={() => setBulk("owner")} className="h-10 rounded-xl px-3 text-sm font-semibold bg-white/15 hover:bg-white/25">Owner</button>
             <button disabled={pending} onClick={() => setBulk("date")} className="h-10 rounded-xl px-3 text-sm font-semibold bg-white/15 hover:bg-white/25">Date</button>
-            {confirmDel ? (
-              <span className="flex items-center gap-1.5">
-                <span className="text-sm">Delete {sel.size} for good?</span>
-                <button disabled={pending} onClick={removeSelected} className="h-10 rounded-xl bg-hot px-3.5 text-sm font-bold text-white">Delete</button>
-                <button onClick={() => setConfirmDel(false)} className="h-10 rounded-xl px-3 text-sm text-white/70">Keep</button>
-              </span>
-            ) : <button disabled={pending} onClick={() => setConfirmDel(true)} aria-label="Delete selected" className="h-10 rounded-xl px-3 text-sm font-semibold bg-white/15 hover:bg-white/25 inline-flex items-center"><Trash2 size={15} /></button>}
+            <button disabled={pending} onClick={() => setConfirmDel(true)} aria-label="Delete selected" className="h-10 rounded-xl px-3 text-sm font-semibold bg-white/15 hover:bg-white/25 inline-flex items-center"><Trash2 size={15} /></button>
             <button onClick={() => { setSel(new Set()); setBulk(null); setConfirmDel(false); }} className="h-10 rounded-xl px-3 text-sm text-white/70">Clear</button>
           </div>
         </div>

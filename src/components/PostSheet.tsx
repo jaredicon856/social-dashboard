@@ -15,6 +15,7 @@ import { StatusBadge, btn, field } from "./ui";
 import { ContentTypePicker } from "./ContentTypePicker";
 import { useLabels, usePeople } from "./LabelsContext";
 import { MediaManager, useSignedUrls } from "./MediaManager";
+import { ConfirmDelete } from "./ConfirmDelete";
 import { PostHistory } from "./PostHistory";
 import { ReviewPanel, type ReviewData } from "./ReviewPanel";
 import { SlackButton } from "./SlackButton";
@@ -422,13 +423,8 @@ function Editor({ post, posts, platforms, media, cast, cycles, readOnly, standin
             <label className="block"><span className="label">Notes</span><textarea rows={3} value={f.notes} onChange={set("notes")} disabled={readOnly} className={field} /></label>
             {!readOnly && (
               <div className="border-t border-line pt-4">
-                {askDelete ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm">Delete this {isTask ? "task" : "post"} and its files for good?</span>
-                    <button type="button" disabled={pending} onClick={remove} className="h-10 rounded-xl bg-hot px-4 text-sm font-bold text-white">Delete</button>
-                    <button type="button" onClick={() => setAskDelete(false)} className={btn.small}>Keep</button>
-                  </div>
-                ) : <button type="button" onClick={() => setAskDelete(true)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-hot hover:bg-hot/10"><Trash2 size={15} /> Delete {isTask ? "task" : "post"}</button>}
+                <button type="button" onClick={() => setAskDelete(true)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-hot hover:bg-hot/10"><Trash2 size={15} /> Delete {isTask ? "task" : "post"}</button>
+                <ConfirmDelete open={askDelete} onOpenChange={setAskDelete} busy={pending} what={`This ${isTask ? "task" : "post"} and its files will be removed.`} onConfirm={remove} />
               </div>
             )}
           </section>
