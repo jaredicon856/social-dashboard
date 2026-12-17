@@ -42,7 +42,7 @@ export default async function CastPage({ searchParams }: { searchParams: Promise
     }));
     return (
       <>
-        <PageHeader help="cast" title="Cast" sub="Every speaker and cohort post. Pick a person to see only theirs." />
+        <PageHeader help="cast" title="Cast posts" sub="Every speaker and cohort post. Pick a person to see only theirs." />
         <PostsList rows={rows} cast={w.cast.map((c) => ({ id: c.id, name: c.name }))} today={today} readOnly={w.readOnly} initial={{ view: sp.view }} peopleHref="/cast" />
       </>
     );
@@ -50,7 +50,7 @@ export default async function CastPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader help="cast" title="Cast" sub="Each person has their own six-week plan, counted from their episode date." actions={<AddCast seasons={w.seasons} cohorts={w.cohorts} templates={w.templates.filter((t) => t.kind === "speaker_cycle" && t.active !== false)} readOnly={w.readOnly} />} />
-      <p className="mb-4 text-sm"><Link href="/cast?view=list" className="font-semibold text-accent">See all speaker posts as a list, grid or calendar →</Link></p>
+      <p className="mb-4 text-sm"><Link href="/cast?view=list" className="font-semibold text-accent">Cast posts: see every speaker post as a list, grid or calendar →</Link></p>
       <CastDirectory readOnly={w.readOnly} groups={people} />
     </>
   );

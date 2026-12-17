@@ -158,7 +158,7 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
 
       {msg && <div role="status" className="fixed inset-x-4 top-4 z-40 flex items-start gap-3 rounded-xl border border-[#ecd9a8] bg-sun-soft px-4 py-3 text-sm text-[#6b4700] shadow-lg md:inset-x-auto md:right-10 md:w-[460px]"><div className="flex-1"><p className="font-medium">{msg.text}</p>{msg.list && <ul className="mt-1 list-disc pl-5">{msg.list.slice(0, 6).map((m) => <li key={m}>{m}</li>)}</ul>}</div><button type="button" onClick={() => setMsg(null)} aria-label="Dismiss" className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-black/10"><X size={14} /></button></div>}
 
-      {view === "grid" ? <PostGrid rows={list} open={open} /> : view === "calendar" ? (
+      {view === "grid" ? <PostGrid groups={groups} sort={sort} today={today} open={open} /> : view === "calendar" ? (
         <CalendarView posts={list.map((r) => ({ id: r.id, title: r.title, date: r.date, time: r.time, kind: r.kind, status: r.status, castId: r.castId, platforms: r.platforms, locked: false }))}
           cast={cast} today={today} readOnly={readOnly} lockCast={castId || undefined} />
       ) : groups.length === 0 ? <Empty title="No posts match">Try clearing a filter.</Empty> : (
@@ -232,46 +232,53 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
 }
 
 /** Instagram-style grid: newest first, three across, cover image or a colored title tile. */
-function PostGrid({ rows, open }: { rows: Row[]; open: (id: string) => void }) {
+function PostGrid({ groups, sort, today, open }: { groups: [string, Row[]][]; sort: string; today: string; open: (id: string) => void }) {
   const labels = useLabels();
-  const sorted = useMemo(() => [...rows].sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? "")), [rows]);
-  const files = useMemo(() => sorted.flatMap((r) => (r.thumb ? [r.thumb] : [])), [sorted]);
+  const files = useMemo(() => groups.flatMap(([, items]) => items.flatMap((r) => (r.thumb ? [r.thumb] : []))), [groups]);
   const urlOf = useSignedUrls(files);
-  if (!sorted.length) return <Empty title="No posts match">Try clearing a filter.</Empty>;
+  if (!groups.length) return <Empty title="No posts match">Try clearing a filter.</Empty>;
   return (
-    <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4" aria-label="Post grid">
-      {sorted.map((r) => {
-        const url = r.thumb ? urlOf(r.thumb) : null;
-        const vid = r.thumb && (r.thumb.kind === "video" || (r.thumb.mime ?? "").startsWith("video/"));
-        const color = KIND_META[r.kind].color;
-        const when = `${fmtDate(r.date, { month: "short", day: "numeric" })}${r.time ? ` · ${fmtTime(r.time)}` : ""}`;
-        const media = url && r.thumb?.storage_path;
-        return (
-          <li key={r.id} data-post-row={r.id}>
-            <button onClick={() => open(r.id)} aria-label={r.title} className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left transition hover:border-accent/40 active:scale-[.995]">
-              {media && (
-                <span className="relative block aspect-[4/3] w-full bg-surface2">
-                  {vid
-                    ? <video src={`${url}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" />
-                    // eslint-disable-next-line @next/next/no-img-element
-                    : <img src={url} alt="" className="size-full object-cover" />}
-                  {vid && <Film size={16} className="absolute right-2 top-2 text-white drop-shadow" />}
-                </span>
-              )}
-              <span className="flex flex-1 flex-col gap-2 p-3.5" style={media ? undefined : { borderTop: `4px solid ${color}` }}>
-                <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider" style={{ color }}>
-                  <KindDot kind={r.kind} /> {labels.kinds[r.kind].label}
-                </span>
-                <span className="line-clamp-3 text-[15px] font-semibold leading-snug">{short(r.title)}</span>
-                <span className="mt-auto flex items-center justify-between gap-2 pt-1">
-                  <span className="truncate text-xs text-muted">{r.castName ? `${r.castName} · ` : ""}{when}</span>
-                  <StatusBadge status={r.status} className="shrink-0" />
-                </span>
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="space-y-5">
+      {groups.map(([key, items]) => (
+        <section key={key}>
+          <h3 className={clsx("sticky top-0 z-10 -mx-4 px-4 md:mx-0 md:px-0 py-2 bg-bg/95 backdrop-blur text-[13px] font-bold uppercase tracking-[.08em]", sort === "date" && key === today ? "text-accent" : "text-muted")}>
+            {sort === "date" ? <>{key === today ? "Today · " : ""}{fmtDate(key, { weekday: "long", month: "short", day: "numeric" })}</> : <>{key} · {items.length}</>}
+          </h3>
+          <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-4 xl:grid-cols-5" aria-label="Post grid">
+            {items.map((r) => {
+              const url = r.thumb ? urlOf(r.thumb) : null;
+              const vid = r.thumb && (r.thumb.kind === "video" || (r.thumb.mime ?? "").startsWith("video/"));
+              const color = KIND_META[r.kind].color;
+              const media = url && r.thumb?.storage_path;
+              return (
+                <li key={r.id} data-post-row={r.id}>
+                  <button onClick={() => open(r.id)} aria-label={r.title} className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-line bg-surface text-left transition hover:border-accent/40 active:scale-[.995]">
+                    {media && (
+                      <span className="relative block aspect-[4/3] w-full bg-surface2">
+                        {vid
+                          ? <video src={`${url}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" />
+                          // eslint-disable-next-line @next/next/no-img-element
+                          : <img src={url} alt="" className="size-full object-cover" />}
+                        {vid && <Film size={16} className="absolute right-2 top-2 text-white drop-shadow" />}
+                      </span>
+                    )}
+                    <span className="flex flex-1 flex-col gap-1.5 p-3" style={media ? undefined : { borderTop: `3px solid ${color}` }}>
+                      <span className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider" style={{ color }}>
+                        <KindDot kind={r.kind} /> {labels.kinds[r.kind].label}
+                      </span>
+                      <span className="line-clamp-2 text-[14px] font-semibold leading-snug">{short(r.title)}</span>
+                      <span className="mt-auto flex items-center justify-between gap-2 pt-0.5">
+                        <span className="truncate text-[11px] text-muted">{r.castName ? `${r.castName} · ` : ""}{fmtTime(r.time)}</span>
+                        <StatusBadge status={r.status} className="shrink-0" />
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
