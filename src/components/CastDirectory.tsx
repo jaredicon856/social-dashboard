@@ -7,6 +7,7 @@ import clsx from "clsx";
 import { LayoutGrid, List as ListIcon, Search, Trash2 } from "lucide-react";
 import { deleteCast } from "@/lib/actions";
 import { Empty, field } from "./ui";
+import { ConfirmDelete } from "./ConfirmDelete";
 
 export interface Person {
   id: string; name: string; business: string | null; dateLabel: string; days: number | null; total: number; done: number; waiting: number;
@@ -52,15 +53,10 @@ export function CastDirectory({ groups, readOnly }: { groups: Group[]; readOnly:
       <input type="checkbox" checked={sel.has(m.id)} onChange={() => toggle(m.id)} className="size-5 accent-[var(--accent)]" />
     </label>
   );
-  const Del = ({ m }: { m: Person }) => readOnly ? null : askId === m.id ? (
-    <span className="flex items-center gap-1.5 text-sm" role="group" aria-label={`Delete ${m.name}`}>
-      <span className="hidden sm:inline">Delete {m.name.split(" ")[0]} and {m.total} {m.total === 1 ? "post" : "posts"}?</span>
-      <button disabled={pending} onClick={() => remove(m.id)} className="h-9 rounded-lg bg-hot px-3 text-sm font-bold text-white">Delete</button>
-      <button onClick={() => setAskId(null)} className="h-9 rounded-lg px-2.5 text-sm text-muted">Keep</button>
-    </span>
-  ) : (
+  const Del = ({ m }: { m: Person }) => readOnly ? null : (
     <button onClick={() => { setAskId(m.id); setErr(null); }} aria-label={`Delete ${m.name}`} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-hot/10 hover:text-hot"><Trash2 size={16} /></button>
   );
+  const askPerson = all.find((m) => m.id === askId);
 
   return (
     <div>
@@ -127,16 +123,14 @@ export function CastDirectory({ groups, readOnly }: { groups: Group[]; readOnly:
           </section>
         ))}
       </div>
+      <ConfirmDelete open={askId !== null} onOpenChange={(o) => !o && setAskId(null)} busy={pending}
+        what={askPerson ? `${askPerson.name} and ${askPerson.total} ${askPerson.total === 1 ? "post" : "posts"} will be removed.` : ""} onConfirm={() => askId && remove(askId)} />
+      <ConfirmDelete open={askBulk} onOpenChange={setAskBulk} busy={pending}
+        what={`${sel.size} cast ${sel.size === 1 ? "member" : "members"} and all their posts will be removed.`} onConfirm={removeSelected} />
       {sel.size > 0 && (
         <div className="fixed z-30 inset-x-3 bottom-[76px] md:bottom-6 md:left-[calc(16rem+2.5rem)] md:right-auto md:w-[520px] rounded-2xl bg-ink text-white p-2.5 pl-4 shadow-xl flex flex-wrap items-center gap-2" role="region" aria-label="Selected cast members">
           <span className="mr-auto text-sm font-semibold">{sel.size} selected</span>
-          {askBulk ? (
-            <span className="flex items-center gap-1.5">
-              <span className="text-sm">Delete {sel.size} and all their posts?</span>
-              <button disabled={pending} onClick={removeSelected} className="h-10 rounded-xl bg-hot px-3.5 text-sm font-bold text-white">{pending ? "Deleting…" : "Delete"}</button>
-              <button onClick={() => setAskBulk(false)} className="h-10 rounded-xl px-3 text-sm text-white/70">Keep</button>
-            </span>
-          ) : <button onClick={() => setAskBulk(true)} className="h-10 rounded-xl px-3.5 text-sm font-semibold bg-white/15 hover:bg-white/25 inline-flex items-center gap-1.5"><Trash2 size={15} /> Delete</button>}
+          <button onClick={() => setAskBulk(true)} className="h-10 rounded-xl px-3.5 text-sm font-semibold bg-white/15 hover:bg-white/25 inline-flex items-center gap-1.5"><Trash2 size={15} /> Delete</button>
           <button onClick={() => { setSel(new Set()); setAskBulk(false); }} className="h-10 rounded-xl px-3 text-sm text-white/70">Clear</button>
         </div>
       )}

@@ -10,6 +10,7 @@ import { cohortLabel } from "@/lib/ui";
 import { PROFILE_FIELDS } from "@/lib/socialUrls";
 import type { CastRow, CohortRow, SeasonRow } from "@/lib/types";
 import { Modal } from "./SeasonTools";
+import { ConfirmDelete } from "./ConfirmDelete";
 import { btn, field } from "./ui";
 
 /** Edit a cast member's details. The episode date has its own control on the page, since it moves the plan. */
@@ -60,17 +61,14 @@ export function EditCast({ member, seasons, cohorts, postCount = 0, readOnly }: 
         <button disabled={pending} className={clsx(btn.primary, "w-full h-12")}>{pending ? "Saving…" : "Save changes"}</button>
       </form>
       <div className="mt-5 border-t border-line pt-4">
-        {askDelete ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm">Delete {member.name} and their {postCount} {postCount === 1 ? "item" : "items"} for good?</span>
-            <button type="button" disabled={pending} onClick={() => start(async () => {
-              const r = await deleteCast(member.id);
-              if (!r.ok) { setAskDelete(false); return setErr(r.error ?? "Couldn't delete."); }
-              setOpen(false); router.push("/cast");
-            })} className="h-10 rounded-xl bg-hot px-4 text-sm font-bold text-white">Delete</button>
-            <button type="button" onClick={() => setAskDelete(false)} className={btn.small}>Keep</button>
-          </div>
-        ) : <button type="button" onClick={() => setAskDelete(true)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-hot hover:bg-hot/10"><Trash2 size={15} /> Delete cast member</button>}
+        <button type="button" onClick={() => setAskDelete(true)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-hot hover:bg-hot/10"><Trash2 size={15} /> Delete cast member</button>
+        <ConfirmDelete open={askDelete} onOpenChange={setAskDelete} busy={pending}
+          what={`${member.name} and their ${postCount} ${postCount === 1 ? "item" : "items"} will be removed.`}
+          onConfirm={() => start(async () => {
+            const r = await deleteCast(member.id);
+            if (!r.ok) { setAskDelete(false); return setErr(r.error ?? "Couldn't delete."); }
+            setAskDelete(false); setOpen(false); router.push("/cast");
+          })} />
       </div>
     </Modal>
   );

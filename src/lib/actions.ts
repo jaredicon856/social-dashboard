@@ -342,15 +342,13 @@ export async function addCastPlan(castId: string, templateId: string, episodeDat
   })) as Result;
 }
 
-/** Delete a cast member with their plan and files. Live posts stay, so nothing that went out is lost. */
+/** Delete a cast member with their posts and files for good. The screen asks "are you sure" first. */
 export async function deleteCast(id: string): Promise<Result> {
   return (await guard(async () => {
     const sb = await db();
     const { data: m } = await sb.from("social_cast_members").select("id,name,cohort_id").eq("id", id).single();
     if (!m) return { ok: true } as Result;
     const { data: posts } = await sb.from("social_posts").select("id,status").eq("cast_member_id", id);
-    const live = (posts ?? []).filter((p) => p.status === "Live").length;
-    if (live) return fail(`${m.name} has ${live} Live post${live === 1 ? "" : "s"}, so they can't be deleted. Move those to Done first if you really want them gone.`);
     const ids = (posts ?? []).map((p) => p.id);
     if (ids.length) {
       const { data: files } = await sb.from("social_media").select("storage_path").in("post_id", ids);
