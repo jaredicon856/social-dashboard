@@ -11,10 +11,11 @@ import { PROFILE_FIELDS } from "@/lib/socialUrls";
 import type { CastRow, CohortRow, SeasonRow } from "@/lib/types";
 import { Modal } from "./SeasonTools";
 import { ConfirmDelete } from "./ConfirmDelete";
+import { CastPlans } from "./CastPlans";
 import { btn, field } from "./ui";
 
 /** Edit a cast member's details. The episode date has its own control on the page, since it moves the plan. */
-export function EditCast({ member, seasons, cohorts, postCount = 0, readOnly }: { member: CastRow; seasons: SeasonRow[]; cohorts: CohortRow[]; postCount?: number; readOnly: boolean }) {
+export function EditCast({ member, seasons, cohorts, postCount = 0, plans, readOnly }: { member: CastRow; seasons: SeasonRow[]; cohorts: CohortRow[]; postCount?: number; plans?: { active: { name: string; count: number; spotlight?: boolean }[]; templates: { id: string; name: string }[] }; readOnly: boolean }) {
   const router = useRouter();
   const [askDelete, setAskDelete] = useState(false);
   const [open, setOpen] = useState(false);
@@ -60,6 +61,12 @@ export function EditCast({ member, seasons, cohorts, postCount = 0, readOnly }: 
         {err && <p role="alert" className="rounded-xl bg-hot-soft px-4 py-2.5 text-sm text-hot">{err}</p>}
         <button disabled={pending} className={clsx(btn.primary, "w-full h-12")}>{pending ? "Saving…" : "Save changes"}</button>
       </form>
+      {plans && (
+        <div className="mt-5 border-t border-line pt-4">
+          <p className="label mb-2">Plan</p>
+          <CastPlans castId={member.id} episodeDate={member.episode_date} readOnly={readOnly} active={plans.active} templates={plans.templates} />
+        </div>
+      )}
       <div className="mt-5 border-t border-line pt-4">
         <button type="button" onClick={() => setAskDelete(true)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-hot hover:bg-hot/10"><Trash2 size={15} /> Delete cast member</button>
         <ConfirmDelete open={askDelete} onOpenChange={setAskDelete} busy={pending}

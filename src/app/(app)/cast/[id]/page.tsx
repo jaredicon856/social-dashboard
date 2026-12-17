@@ -30,6 +30,11 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
   const cohortCycle = m.cohort_id ? w.cycles.find((cy) => cy.kind === "cohort" && cy.cohort_id === m.cohort_id) : undefined;
   const isDone = (s: string) => ["Done", "Live"].includes(s);
   const posts = mine.filter((p) => p.item_kind === "post");
+  const planTemplates = w.templates.filter((t) => t.kind === "speaker_cycle" && t.active !== false).map((t) => ({ id: t.id, name: t.name }));
+  const activePlans = [
+    ...(castCycle ? [{ name: w.templates.find((t) => t.id === castCycle.template_id)?.name ?? "Spotlight plan", count: mine.length, spotlight: true }] : []),
+    ...(cohortCycle ? [{ name: `${w.templates.find((t) => t.id === cohortCycle.template_id)?.name ?? "Cohort reveal"} (cohort)`, count: w.posts.filter((p) => p.cycle_id === cohortCycle.id && p.title.includes(m.name)).length }] : []),
+  ];
 
   return (
     <div className="space-y-6">
@@ -48,7 +53,7 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
         </div>
         <div className="flex flex-wrap items-center gap-x-3">
           <EpisodeDate castId={m.id} date={m.episode_date} readOnly={w.readOnly} />
-          <div className="mt-3"><EditCast member={m} seasons={w.seasons} cohorts={w.cohorts} postCount={mine.length} readOnly={w.readOnly} /></div>
+          <div className="mt-3"><EditCast member={m} seasons={w.seasons} cohorts={w.cohorts} postCount={mine.length} plans={{ active: activePlans, templates: planTemplates }} readOnly={w.readOnly} /></div>
         </div>
         {PROFILE_FIELDS.some((p) => m.handles?.[p.key]) && (
           <div className="mt-4 grid gap-y-1.5 text-sm text-white/90 sm:w-fit sm:grid-cols-[max-content_max-content] sm:gap-x-12">
@@ -62,12 +67,7 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
         )}
       </Card>
 
-      <CastPlans castId={m.id} episodeDate={m.episode_date} readOnly={w.readOnly}
-        templates={w.templates.filter((t) => t.kind === "speaker_cycle" && t.active !== false).map((t) => ({ id: t.id, name: t.name }))}
-        active={[
-          ...(castCycle ? [{ name: w.templates.find((t) => t.id === castCycle.template_id)?.name ?? "Spotlight plan", count: mine.length, spotlight: true }] : []),
-          ...(cohortCycle ? [{ name: `${w.templates.find((t) => t.id === cohortCycle.template_id)?.name ?? "Cohort reveal"} (cohort)`, count: w.posts.filter((p) => p.cycle_id === cohortCycle.id && p.title.includes(m.name)).length }] : []),
-        ]} />
+      <CastPlans castId={m.id} episodeDate={m.episode_date} readOnly={w.readOnly} templates={planTemplates} active={activePlans} />
 
       <div className="flex items-center justify-between">
         <div><h2 className="display text-2xl font-semibold">The plan</h2><p className="text-sm text-muted">Tasks are steps for the team. Posts go out on the platforms.</p></div>
