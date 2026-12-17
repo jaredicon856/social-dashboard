@@ -10,12 +10,16 @@ import { cohortLabel } from "@/lib/ui";
 import { PROFILE_FIELDS } from "@/lib/socialUrls";
 import { btn, field } from "./ui";
 
-export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { seasons: { id: string; name: string }[]; templates?: { id: string; name: string }[]; cohorts?: { id: string; name: string; season_id: string }[]; readOnly: boolean }) {
+export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { seasons: { id: string; name: string }[]; templates?: { id: string; name: string }[]; cohorts?: { id: string; name: string; season_id: string; start_date?: string | null }[]; readOnly: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
-  const [f, setF] = useState({ name: "", business: "", date: "", season: seasons[0]?.id ?? "", cohort: "", template: "", upsell: false, handles: {} as Record<string, string> });
+  const [f, setF] = useState({ name: "", business: "", date: "", season: seasons[0]?.id ?? "", cohort: "", plan: "", upsell: false, handles: {} as Record<string, string> });
+  // A new person starts in their cohort's reveal schedule when it has a start date. Otherwise they start empty. A spotlight plan is chosen on purpose.
+  const cohortStart = cohorts.find((c) => c.id === f.cohort)?.start_date ?? null;
+  const plan = f.plan === "reveal" && !cohortStart ? "none" : f.plan || (cohortStart ? "reveal" : "none");
+  const spotlight = plan !== "none" && plan !== "reveal";
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger className={btn.primary}><Plus size={17} /> Add cast member</Dialog.Trigger>
@@ -26,11 +30,11 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
             <Dialog.Title className="display text-2xl font-semibold">Add cast member</Dialog.Title>
             <Dialog.Close className="grid size-10 place-items-center rounded-full hover:bg-black/5" aria-label="Close"><X size={20} /></Dialog.Close>
           </div>
-          <p className="text-sm text-muted mb-4">We&apos;ll build their full spotlight plan from the Speaker Cycle template, dated from the episode.</p>
+          <p className="text-sm text-muted mb-4">Choose which plan they start with, or none and add posts by hand. You can add a spotlight plan later, once their episode is recorded.</p>
           <form className="space-y-4" onSubmit={(e) => {
             e.preventDefault();
             start(async () => {
-              const r = await createCast({ name: f.name, business: f.business, episodeDate: f.date, seasonId: f.season || null, cohortId: f.cohort || null, templateId: f.template || null, includeOptional: f.upsell, handles: f.handles });
+              const r = await createCast({ name: f.name, business: f.business, episodeDate: f.date || undefined, seasonId: f.season || null, cohortId: f.cohort || null, plan, includeOptional: spotlight && f.upsell, handles: f.handles });
               if (!r.ok) return setErr(r.error ?? "Couldn't add them.");
               setOpen(false);
               router.push(`/cast/${r.id}`);
@@ -39,7 +43,7 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
             <label className="block"><span className="label">Name</span><input autoFocus required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className={field} /></label>
             <label className="block"><span className="label">Business</span><input value={f.business} onChange={(e) => setF({ ...f, business: e.target.value })} className={field} /></label>
             <div className="grid grid-cols-2 gap-3">
-              <label className="block"><span className="label">Episode date</span><input type="date" required value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={field} /></label>
+              <label className="block"><span className="label">Episode date{!spotlight && <span className="font-normal normal-case tracking-normal text-muted"> (optional)</span>}</span><input type="date" required={spotlight} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={field} /></label>
               <label className="block"><span className="label">Season</span>
                 <select value={f.season} onChange={(e) => setF({ ...f, season: e.target.value, cohort: "" })} className={field}>{seasons.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
             </div>
@@ -50,13 +54,13 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
                   {cohorts.filter((c) => c.season_id === f.season).map((c) => <option key={c.id} value={c.id}>{cohortLabel(seasons.find((x) => x.id === c.season_id), c)}</option>)}
                 </select></label>
             )}
-            {templates.length > 1 && (
-              <label className="block"><span className="label">Plan template</span>
-                <select value={f.template} onChange={(e) => setF({ ...f, template: e.target.value })} className={field}>
-                  <option value="">Default ({templates[0].name})</option>
-                  {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </select></label>
-            )}
+            <label className="block"><span className="label">Plan</span>
+              <select value={plan} onChange={(e) => setF({ ...f, plan: e.target.value })} className={field}>
+                <option value="none">No plan yet (add posts by hand)</option>
+                <option value="reveal" disabled={!cohortStart}>Cohort reveal{cohortStart ? "" : " (pick a cohort with a start date)"}</option>
+                {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+              {spotlight && <span className="mt-1 block text-xs text-muted">Counted from the episode date, so it needs one.</span>}</label>
             <fieldset>
               <legend className="label">Social links <span className="font-normal normal-case tracking-normal text-muted">(optional, for cross posting and tagging)</span></legend>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -68,12 +72,12 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
               </div>
               <p className="mt-1.5 text-xs text-muted">An @handle works for Instagram, TikTok, X and YouTube. Two accounts on one platform? Separate them with |.</p>
             </fieldset>
-            <label className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+            {spotlight && <label className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
               <input type="checkbox" checked={f.upsell} onChange={(e) => setF({ ...f, upsell: e.target.checked })} className="size-5 accent-[var(--accent)]" />
               <span>Also add the Jason Blair podcast clip <span className="text-muted">(only for speakers who booked that upsell)</span></span>
-            </label>
+            </label>}
             {err && <p role="alert" className="rounded-xl bg-hot-soft px-4 py-2.5 text-sm text-hot">{err}</p>}
-            <button disabled={pending || readOnly} className={clsx(btn.primary, "w-full h-12")}>{readOnly ? "Demo is read-only" : pending ? "Building the plan…" : "Create plan"}</button>
+            <button disabled={pending || readOnly} className={clsx(btn.primary, "w-full h-12")}>{readOnly ? "Demo is read-only" : pending ? "Adding…" : spotlight ? "Create plan" : plan === "reveal" ? "Add and build reveals" : "Add cast member"}</button>
           </form>
         </div></Dialog.Content>
       </Dialog.Portal>

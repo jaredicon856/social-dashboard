@@ -3,7 +3,9 @@
 import { useState, useTransition } from "react";
 import clsx from "clsx";
 import { Pencil } from "lucide-react";
-import { updateCast } from "@/lib/actions";
+import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
+import { deleteCast, updateCast } from "@/lib/actions";
 import { cohortLabel } from "@/lib/ui";
 import { PROFILE_FIELDS } from "@/lib/socialUrls";
 import type { CastRow, CohortRow, SeasonRow } from "@/lib/types";
@@ -11,7 +13,9 @@ import { Modal } from "./SeasonTools";
 import { btn, field } from "./ui";
 
 /** Edit a cast member's details. The episode date has its own control on the page, since it moves the plan. */
-export function EditCast({ member, seasons, cohorts, readOnly }: { member: CastRow; seasons: SeasonRow[]; cohorts: CohortRow[]; readOnly: boolean }) {
+export function EditCast({ member, seasons, cohorts, postCount = 0, readOnly }: { member: CastRow; seasons: SeasonRow[]; cohorts: CohortRow[]; postCount?: number; readOnly: boolean }) {
+  const router = useRouter();
+  const [askDelete, setAskDelete] = useState(false);
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ name: member.name, business: member.business ?? "", season: member.season_id ?? "", cohort: member.cohort_id ?? "", handles: member.handles ?? {} });
   const [err, setErr] = useState<string | null>(null);
@@ -55,6 +59,19 @@ export function EditCast({ member, seasons, cohorts, readOnly }: { member: CastR
         {err && <p role="alert" className="rounded-xl bg-hot-soft px-4 py-2.5 text-sm text-hot">{err}</p>}
         <button disabled={pending} className={clsx(btn.primary, "w-full h-12")}>{pending ? "Saving…" : "Save changes"}</button>
       </form>
+      <div className="mt-5 border-t border-line pt-4">
+        {askDelete ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm">Delete {member.name} and their {postCount} {postCount === 1 ? "item" : "items"} for good?</span>
+            <button type="button" disabled={pending} onClick={() => start(async () => {
+              const r = await deleteCast(member.id);
+              if (!r.ok) { setAskDelete(false); return setErr(r.error ?? "Couldn't delete."); }
+              setOpen(false); router.push("/cast");
+            })} className="h-10 rounded-xl bg-hot px-4 text-sm font-bold text-white">Delete</button>
+            <button type="button" onClick={() => setAskDelete(false)} className={btn.small}>Keep</button>
+          </div>
+        ) : <button type="button" onClick={() => setAskDelete(true)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-hot hover:bg-hot/10"><Trash2 size={15} /> Delete cast member</button>}
+      </div>
     </Modal>
   );
 }

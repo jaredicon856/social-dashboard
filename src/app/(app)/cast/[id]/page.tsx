@@ -7,6 +7,7 @@ import { cohortLabel, cycleKinds, fmtDate, fmtTime, kindOf, todayIso } from "@/l
 import { OpenPost } from "@/components/OpenPost";
 import { EpisodeDate } from "@/components/EpisodeDate";
 import { EditCast } from "@/components/EditCast";
+import { CastPlans } from "@/components/CastPlans";
 import { NewPostButton } from "@/components/CreatePost";
 import { PROFILE_FIELDS, accountLabel, splitAccounts } from "@/lib/socialUrls";
 import { Card, KindDot, Platforms, StatusBadge } from "@/components/ui";
@@ -25,6 +26,8 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
   const mine = w.posts.filter((p) => p.cast_member_id === m.id).sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date));
   const phases = [...new Set([...ORDER, ...mine.map((p) => p.phase ?? "Other")])].filter((ph) => mine.some((p) => (p.phase ?? "Other") === ph));
   const days = m.episode_date ? diffDays(m.episode_date, today) : null;
+  const castCycle = w.cycles.find((cy) => cy.kind === "cast" && cy.cast_member_id === m.id);
+  const cohortCycle = m.cohort_id ? w.cycles.find((cy) => cy.kind === "cohort" && cy.cohort_id === m.cohort_id) : undefined;
   const isDone = (s: string) => ["Done", "Live"].includes(s);
   const posts = mine.filter((p) => p.item_kind === "post");
 
@@ -44,8 +47,8 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
           <div><p className="text-white/70 text-xs font-semibold uppercase tracking-wider">Posts live</p><p className="display text-2xl font-semibold">{posts.filter((p) => isDone(p.status)).length} / {posts.length}</p></div>
         </div>
         <div className="flex flex-wrap items-center gap-x-3">
-          {m.episode_date && <EpisodeDate castId={m.id} date={m.episode_date} readOnly={w.readOnly} />}
-          <div className="mt-3"><EditCast member={m} seasons={w.seasons} cohorts={w.cohorts} readOnly={w.readOnly} /></div>
+          <EpisodeDate castId={m.id} date={m.episode_date} readOnly={w.readOnly} />
+          <div className="mt-3"><EditCast member={m} seasons={w.seasons} cohorts={w.cohorts} postCount={mine.length} readOnly={w.readOnly} /></div>
         </div>
         {PROFILE_FIELDS.some((p) => m.handles?.[p.key]) && (
           <div className="mt-4 grid gap-y-1.5 text-sm text-white/90 sm:w-fit sm:grid-cols-[max-content_max-content] sm:gap-x-12">
@@ -58,6 +61,13 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
           </div>
         )}
       </Card>
+
+      <CastPlans castId={m.id} episodeDate={m.episode_date} readOnly={w.readOnly}
+        templates={w.templates.filter((t) => t.kind === "speaker_cycle" && t.active !== false).map((t) => ({ id: t.id, name: t.name }))}
+        active={[
+          ...(castCycle ? [{ name: w.templates.find((t) => t.id === castCycle.template_id)?.name ?? "Spotlight plan", count: mine.length, spotlight: true }] : []),
+          ...(cohortCycle ? [{ name: `${w.templates.find((t) => t.id === cohortCycle.template_id)?.name ?? "Cohort reveal"} (cohort)`, count: w.posts.filter((p) => p.cycle_id === cohortCycle.id && p.title.includes(m.name)).length }] : []),
+        ]} />
 
       <div className="flex items-center justify-between">
         <h2 className="display text-2xl font-semibold">The plan</h2>

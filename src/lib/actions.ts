@@ -264,45 +264,121 @@ export async function createPost(input: {
 
 /* ---------- cast members ---------- */
 
-export async function createCast(input: { name: string; business?: string; episodeDate: string; seasonId?: string | null; cohortId?: string | null; templateId?: string | null; includeOptional?: boolean; handles?: Record<string, string> }): Promise<Result> {
+type Sb = Awaited<ReturnType<typeof db>>;
+
+/** Build one person's spotlight plan from a Speaker Cycle template, counted from their episode date. */
+async function buildCastPlan(sb: Sb, cast: { id: string; name: string; seasonId: string | null }, episodeDate: string, templateId: string | null, includeOptional: boolean): Promise<Result> {
+  const { data: tpl } = templateId
+    ? await sb.from("social_templates").select("id").eq("id", templateId).eq("kind", "speaker_cycle").single()
+    : await sb.from("social_templates").select("id").eq("kind", "speaker_cycle").eq("active", true).order("updated_at").limit(1).single();
+  if (!tpl) return fail("No Speaker Cycle template found.");
+  const { data: steps } = await sb.from("social_template_steps").select("*").eq("template_id", tpl.id);
+  const { data: season } = cast.seasonId ? await sb.from("social_seasons").select("number").eq("id", cast.seasonId).single() : { data: null };
+  const { data: cycle } = await sb.from("social_cycles").insert({ kind: "cast", template_id: tpl.id, cast_member_id: cast.id, anchor_date: episodeDate }).select("id").single();
+  const rows = (steps ?? []) as StepRow[];
+  const items = generateCastCycle(rows.map(toEngineStep), episodeDate, { name: cast.name, season: season?.number, includeOptional });
+  const { data: posts, error: pe } = await sb.from("social_posts").insert(items.map((i) => ({
+    cycle_id: cycle!.id, template_step_id: i.stepId, cast_member_id: cast.id, item_kind: i.itemKind, title: i.title, post_type: i.postType, phase: i.phase,
+    mix: i.mix, goal: i.goal, base_placement: i.basePlacement, placement: i.placement, scheduled_date: i.date, scheduled_time: timeFor(i),
+    owner_text: i.ownerText, hook: i.hook, cta: i.cta, source_footage: i.sourceFootage, sop_ref: i.sopRef, notes: i.notes,
+  }))).select("id,template_step_id,item_kind");
+  if (pe) return fail(pe.message);
+  const plat = (posts ?? []).filter((p) => p.item_kind === "post").flatMap((p) =>
+    (items.find((i) => i.stepId === p.template_step_id)?.platforms ?? []).map((pl) => ({ post_id: p.id, platform: pl })));
+  if (plat.length) await sb.from("social_post_platforms").insert(plat);
+  await recomputePlacements(sb);
+  return { ok: true } as Result;
+}
+
+/**
+ * Add a cast member. `plan` says what they start with:
+ * "none" leaves the plan empty so posts are added by hand, "reveal" puts them in their cohort's reveal schedule, and a template id builds a spotlight plan from it.
+ */
+export async function createCast(input: { name: string; business?: string; episodeDate?: string; seasonId?: string | null; cohortId?: string | null; plan?: string; includeOptional?: boolean; handles?: Record<string, string> }): Promise<Result> {
   return (await guard(async () => {
     const sb = await db();
-    if (!input.name.trim() || !input.episodeDate) return fail("Name and episode date are required.");
+    const name = input.name.trim();
+    if (!name) return fail("Give them a name.");
+    const plan = input.plan ?? "none";
+    if (plan !== "none" && plan !== "reveal" && !input.episodeDate) return fail("A spotlight plan is counted from the episode date. Add the date, or start with no plan.");
+    if (plan === "reveal") {
+      if (!input.cohortId) return fail("Pick a cohort to use its reveal schedule.");
+      const { data: c } = await sb.from("social_cohorts").select("start_date").eq("id", input.cohortId).single();
+      if (!c?.start_date) return fail("That cohort has no start date yet. Set it first, or start with no plan.");
+    }
     const links = cleanProfileUrls(input.handles);
     if (links.error) return fail(links.error);
-    const { data: tpl } = input.templateId
-      ? await sb.from("social_templates").select("id").eq("id", input.templateId).eq("kind", "speaker_cycle").single()
-      : await sb.from("social_templates").select("id").eq("kind", "speaker_cycle").eq("active", true).order("updated_at").limit(1).single();
-    if (!tpl) return fail("No Speaker Cycle template found.");
-    const { data: steps } = await sb.from("social_template_steps").select("*").eq("template_id", tpl.id);
-    const { data: season } = input.seasonId ? await sb.from("social_seasons").select("number").eq("id", input.seasonId).single() : { data: null };
     const { data: cast, error } = await sb.from("social_cast_members").insert({
-      name: input.name.trim(), business: input.business?.trim() || null, season_id: input.seasonId || null, cohort_id: input.cohortId || null, episode_date: input.episodeDate, handles: links.urls,
+      name, business: input.business?.trim() || null, season_id: input.seasonId || null, cohort_id: input.cohortId || null, episode_date: input.episodeDate || null, handles: links.urls,
     }).select("id").single();
     if (error) return fail(error.message);
-    const { data: cycle } = await sb.from("social_cycles").insert({ kind: "cast", template_id: tpl.id, cast_member_id: cast.id, anchor_date: input.episodeDate }).select("id").single();
-    const rows = (steps ?? []) as StepRow[];
-    const items = generateCastCycle(rows.map(toEngineStep), input.episodeDate, { name: input.name.trim(), season: season?.number, includeOptional: input.includeOptional });
-    const { data: posts, error: pe } = await sb.from("social_posts").insert(items.map((i) => ({
-      cycle_id: cycle!.id, template_step_id: i.stepId, cast_member_id: cast.id, item_kind: i.itemKind, title: i.title, post_type: i.postType, phase: i.phase,
-      mix: i.mix, goal: i.goal, base_placement: i.basePlacement, placement: i.placement, scheduled_date: i.date, scheduled_time: timeFor(i),
-      owner_text: i.ownerText, hook: i.hook, cta: i.cta, source_footage: i.sourceFootage, sop_ref: i.sopRef, notes: i.notes,
-    }))).select("id,template_step_id,item_kind");
-    if (pe) return fail(pe.message);
-    const plat = (posts ?? []).filter((p) => p.item_kind === "post").flatMap((p) =>
-      (items.find((i) => i.stepId === p.template_step_id)?.platforms ?? []).map((pl) => ({ post_id: p.id, platform: pl })));
-    if (plat.length) await sb.from("social_post_platforms").insert(plat);
-    await recomputePlacements(sb);
+    if (plan === "reveal") {
+      const r = await rebuildReveals(input.cohortId!);
+      if (!r.ok) return { ok: true, id: cast.id, error: `Added, but the reveal posts didn't build: ${r.error}` } as Result;
+    } else if (plan !== "none") {
+      const r = await buildCastPlan(sb, { id: cast.id, name, seasonId: input.seasonId || null }, input.episodeDate!, plan, !!input.includeOptional);
+      if (!r.ok) return { ok: true, id: cast.id, error: `Added, but the plan didn't build: ${r.error}` } as Result;
+    }
     refresh();
     return { ok: true, id: cast.id } as Result;
+  })) as Result;
+}
+
+/** Give an existing cast member a spotlight plan, for example once their episode is recorded. */
+export async function addCastPlan(castId: string, templateId: string, episodeDate?: string, includeOptional = false): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { data: m } = await sb.from("social_cast_members").select("id,name,season_id,episode_date").eq("id", castId).single();
+    if (!m) return fail("Cast member not found.");
+    const { data: have } = await sb.from("social_cycles").select("id").eq("cast_member_id", castId).eq("kind", "cast").maybeSingle();
+    if (have) return fail("This person already has a plan.");
+    const date = episodeDate || m.episode_date;
+    if (!date) return fail("Add their episode date first. The plan is counted from it.");
+    if (episodeDate) await sb.from("social_cast_members").update({ episode_date: episodeDate }).eq("id", castId);
+    const r = await buildCastPlan(sb, { id: m.id, name: m.name, seasonId: m.season_id }, date, templateId, includeOptional);
+    if (!r.ok) return r;
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+/** Delete a cast member with their plan and files. Live posts stay, so nothing that went out is lost. */
+export async function deleteCast(id: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { data: m } = await sb.from("social_cast_members").select("id,name,cohort_id").eq("id", id).single();
+    if (!m) return { ok: true } as Result;
+    const { data: posts } = await sb.from("social_posts").select("id,status").eq("cast_member_id", id);
+    const live = (posts ?? []).filter((p) => p.status === "Live").length;
+    if (live) return fail(`${m.name} has ${live} Live post${live === 1 ? "" : "s"}, so they can't be deleted. Move those to Done first if you really want them gone.`);
+    const ids = (posts ?? []).map((p) => p.id);
+    if (ids.length) {
+      const { data: files } = await sb.from("social_media").select("storage_path").in("post_id", ids);
+      const paths = (files ?? []).map((f) => f.storage_path).filter(Boolean) as string[];
+      if (paths.length) await sb.storage.from("social_media").remove(paths);
+      const { error: de } = await sb.from("social_posts").delete().in("id", ids);
+      if (de) return fail(de.message);
+    }
+    const { error } = await sb.from("social_cast_members").delete().eq("id", id);
+    if (error) return fail(error.message);
+    // Their reveal posts were built from the cohort plan, so refresh it.
+    if (m.cohort_id) { const { data: c } = await sb.from("social_cohorts").select("start_date").eq("id", m.cohort_id).single(); if (c?.start_date) await rebuildReveals(m.cohort_id); }
+    refresh();
+    return { ok: true } as Result;
   })) as Result;
 }
 
 export async function setEpisodeDate(castId: string, date: string): Promise<Result> {
   return (await guard(async () => {
     const sb = await db();
-    const { data: cycle } = await sb.from("social_cycles").select("*").eq("cast_member_id", castId).eq("kind", "cast").single();
-    if (!cycle) return fail("No cycle for this cast member.");
+    const { data: cycle } = await sb.from("social_cycles").select("*").eq("cast_member_id", castId).eq("kind", "cast").maybeSingle();
+    if (!cycle) {
+      // No plan yet, so there is nothing to move. Keep the date for when one is added.
+      const { error } = await sb.from("social_cast_members").update({ episode_date: date, episode_date_confirmed: true }).eq("id", castId);
+      if (error) return fail(error.message);
+      refresh();
+      return { ok: true } as Result;
+    }
     const [{ data: posts }, { data: steps }] = await Promise.all([
       sb.from("social_posts").select("id,template_step_id,scheduled_date,date_locked").eq("cycle_id", cycle.id),
       sb.from("social_template_steps").select("*").eq("template_id", (cycle as CycleRow).template_id),
