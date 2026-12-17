@@ -211,9 +211,9 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
       {view !== "calendar" && range && list.length === 0 ? (
         <Empty title={`No posts in ${rangeLabel}`}>
           <span className="mt-1 block">{nextDate ? `The next one is on ${fmtDate(nextDate, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}.` : "There is nothing planned after these dates."}</span>
-          <span className="mt-3 flex flex-wrap justify-center gap-2">
-            {nextDate && <button onClick={() => { const m = mondayOf(nextDate); setRange({ from: m, to: addDays(m, 6) }); }} className={btn.primary}>Go to that week</button>}
-            <button onClick={() => setRange(null)} className={btn.small}>Show all dates</button>
+          <span className="mt-4 flex flex-wrap items-center justify-center gap-3">
+            {nextDate && <button onClick={() => { const m = mondayOf(nextDate); setRange({ from: m, to: addDays(m, 6) }); }} className="inline-flex h-11 min-w-[170px] items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-white hover:opacity-90">Go to that week</button>}
+            <button onClick={() => setRange(null)} className="inline-flex h-11 min-w-[170px] items-center justify-center rounded-xl border border-line bg-surface px-5 text-sm font-semibold text-ink hover:bg-surface2">Show all dates</button>
           </span>
         </Empty>
       ) : view === "grid" ? <PostGrid groups={groups} sort={sort} today={today} range={range} open={open} /> : view === "calendar" ? (
