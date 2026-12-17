@@ -21,7 +21,7 @@ export interface CalPost {
 const short = (t: string) => t.split("·").pop()!.replace(/\s*\(.*$/, "").trim() || t;
 const KINDS = Object.keys(KIND_META) as Kind[];
 
-export function CalendarView({ posts, cast, today, readOnly }: { posts: CalPost[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean }) {
+export function CalendarView({ posts, cast, today, readOnly, lockCast }: { posts: CalPost[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean; lockCast?: string }) {
   const ref = useRef<FullCalendar>(null);
   const open = useOpenPost();
   const labels = useLabels();
@@ -74,10 +74,10 @@ export function CalendarView({ posts, cast, today, readOnly }: { posts: CalPost[
             <KindDot kind={k} /> {labels.kinds[k].label}
           </button>
         ))}
-        <select aria-label="Cast member" value={castId} onChange={(e) => setCastId(e.target.value)} className={clsx(field, "!w-auto !py-1.5 h-9 !text-[13px] shrink-0")}>
+        {lockCast === undefined && <select aria-label="Cast member" value={castId} onChange={(e) => setCastId(e.target.value)} className={clsx(field, "!w-auto !py-1.5 h-9 !text-[13px] shrink-0")}>
           <option value="">Everyone</option>
           {cast.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        </select>}
         <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={clsx(field, "!w-auto !py-1.5 h-9 !text-[13px] shrink-0")}>
           <option value="">Any status</option>
           {["Idea", "In progress", "Ready for approval", "Approved", "Scheduled", "Live", "Done"].map((s) => <option key={s}>{s}</option>)}

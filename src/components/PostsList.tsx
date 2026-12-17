@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import clsx from "clsx";
-import { Check, Download, Search, ThumbsDown, Trash2, X } from "lucide-react";
+import { Check, Download, Film, ImageIcon, LayoutGrid, List as ListIcon, CalendarDays, Search, ThumbsDown, Trash2, X } from "lucide-react";
 import { bulkEdit, deletePosts, rejectPosts, transition } from "@/lib/actions";
 import { addDays, type Status } from "@/lib/scheduling";
 import { fmtDate, fmtTime, type Kind } from "@/lib/ui";
@@ -10,17 +10,22 @@ import { useLabels } from "./LabelsContext";
 import { useOpenPost, usePostId } from "./OpenPost";
 import { KindDot, Platforms, StatusBadge, btn, field, Empty } from "./ui";
 import { NewPostButton } from "./CreatePost";
+import { CalendarView } from "./CalendarView";
+import { useSignedUrls } from "./MediaManager";
+import { KIND_META } from "@/lib/ui";
+import type { MediaRow } from "@/lib/types";
 
 export interface Row {
   id: string; title: string; date: string; time: string | null; kind: Kind; status: Status; castId: string | null; castName: string | null;
-  platforms: string[]; placement: string | null; mix: string | null; owner: string | null; phase: string | null;
+  platforms: string[]; placement: string | null; mix: string | null; owner: string | null; phase: string | null; thumb?: MediaRow | null;
 }
 
 const CHIPS = ["All", "Needs approval", "Late", "Approved", "Idea"] as const;
+type View = "list" | "grid" | "calendar";
 const short = (t: string) => t.split("·").pop()!.replace(/\s*\(.*$/, "").trim() || t;
 
 export function PostsList({ rows, cast, today, readOnly, initial }: {
-  rows: Row[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean; initial: { cast?: string; phase?: string; status?: string };
+  rows: Row[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean; initial: { cast?: string; phase?: string; status?: string; view?: string };
 }) {
   const open = useOpenPost();
   const openId = usePostId();
@@ -40,6 +45,7 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
   const [q, setQ] = useState("");
   const [chip, setChip] = useState<(typeof CHIPS)[number]>(initial.status === "late" ? "Late" : "All");
   const [castId, setCastId] = useState(initial.cast ?? "");
+  const [view, setView] = useState<View>(initial.view === "grid" || initial.view === "calendar" ? initial.view : "list");
   const [tasks, setTasks] = useState(false);
   const [earlier, setEarlier] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -114,6 +120,13 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
           <span className="sr-only">Search posts</span>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search posts, people, owners" className={clsx(field, "!pl-10")} />
         </label>
+        <div className="flex rounded-xl border border-line bg-surface p-0.5 shrink-0" role="group" aria-label="View">
+          {([["list", ListIcon, "List"], ["grid", LayoutGrid, "Grid"], ["calendar", CalendarDays, "Calendar"]] as const).map(([v, Icon, l]) => (
+            <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={clsx("h-10 px-3 rounded-[10px] text-[13px] font-semibold inline-flex items-center gap-1.5", view === v ? "bg-ink text-white" : "text-muted")}>
+              <Icon size={16} /><span className="hidden md:inline">{l}</span>
+            </button>
+          ))}
+        </div>
         <button onClick={exportCsv} className={clsx(btn.ghost, "!px-3.5")} aria-label="Export CSV"><Download size={17} /><span className="hidden md:inline">Export</span></button>
         <span className="hidden md:block"><NewPostButton cast={cast} readOnly={readOnly} /></span>
       </div>
@@ -135,7 +148,10 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
 
       {msg && <div role="status" className="fixed inset-x-4 top-4 z-40 flex items-start gap-3 rounded-xl border border-[#ecd9a8] bg-sun-soft px-4 py-3 text-sm text-[#6b4700] shadow-lg md:inset-x-auto md:right-10 md:w-[460px]"><div className="flex-1"><p className="font-medium">{msg.text}</p>{msg.list && <ul className="mt-1 list-disc pl-5">{msg.list.slice(0, 6).map((m) => <li key={m}>{m}</li>)}</ul>}</div><button type="button" onClick={() => setMsg(null)} aria-label="Dismiss" className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-black/10"><X size={14} /></button></div>}
 
-      {groups.length === 0 ? <Empty title="No posts match">Try clearing a filter.</Empty> : (
+      {view === "grid" ? <PostGrid rows={list} open={open} /> : view === "calendar" ? (
+        <CalendarView posts={list.map((r) => ({ id: r.id, title: r.title, date: r.date, time: r.time, kind: r.kind, status: r.status, castId: r.castId, platforms: r.platforms, locked: false }))}
+          cast={cast} today={today} readOnly={readOnly} lockCast={castId || undefined} />
+      ) : groups.length === 0 ? <Empty title="No posts match">Try clearing a filter.</Empty> : (
         <div className="space-y-5">
           {groups.map(([date, items]) => (
             <section key={date}>
@@ -207,5 +223,44 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
         <NewPostButton cast={cast} readOnly={readOnly} label="New" />
       </div>
     </div>
+  );
+}
+
+/** Instagram-style grid: newest first, three across, cover image or a colored title tile. */
+function PostGrid({ rows, open }: { rows: Row[]; open: (id: string) => void }) {
+  const sorted = useMemo(() => [...rows].sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? "")), [rows]);
+  const files = useMemo(() => sorted.flatMap((r) => (r.thumb ? [r.thumb] : [])), [sorted]);
+  const urlOf = useSignedUrls(files);
+  if (!sorted.length) return <Empty title="No posts match">Try clearing a filter.</Empty>;
+  return (
+    <ul className="grid grid-cols-3 gap-1 md:grid-cols-4 md:gap-2 xl:grid-cols-5" aria-label="Post grid">
+      {sorted.map((r) => {
+        const url = r.thumb ? urlOf(r.thumb) : null;
+        const vid = r.thumb && (r.thumb.kind === "video" || (r.thumb.mime ?? "").startsWith("video/"));
+        const color = KIND_META[r.kind].color;
+        return (
+          <li key={r.id} data-post-row={r.id}>
+            <button onClick={() => open(r.id)} aria-label={r.title} className="group relative block aspect-[4/5] w-full overflow-hidden rounded-lg border border-line bg-surface2 text-left">
+              {url && r.thumb?.storage_path ? (
+                vid
+                  ? <video src={`${url}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" />
+                  // eslint-disable-next-line @next/next/no-img-element
+                  : <img src={url} alt="" className="size-full object-cover" />
+              ) : (
+                <span className="flex size-full flex-col justify-between p-2.5 md:p-3.5" style={{ background: `color-mix(in srgb, ${color} 14%, white)` }}>
+                  <span className="line-clamp-5 text-[12px] md:text-[15px] font-semibold leading-snug">{short(r.title)}</span>
+                  <span className="text-muted">{r.thumb ? <Film size={18} /> : <ImageIcon size={18} />}</span>
+                </span>
+              )}
+              <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6 text-[11px] font-semibold text-white">
+                <span className="truncate">{r.castName ?? fmtDate(r.date, { month: "short", day: "numeric" })}</span>
+                <span className="shrink-0 opacity-90">{r.status}</span>
+              </span>
+              {vid && <Film size={16} className="absolute right-2 top-2 text-white drop-shadow" />}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
