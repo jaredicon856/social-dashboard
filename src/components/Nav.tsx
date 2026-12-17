@@ -4,7 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import type { LucideIcon } from "lucide-react";
-import { CalendarDays, ChartNoAxesGantt, CircleHelp, Ellipsis, FileStack, House, Layers, ListChecks, LogOut, Settings, Users } from "lucide-react";
+import { CalendarDays, ChartNoAxesGantt, CircleHelp, Ellipsis, FileStack, Building2, House, Layers, ListChecks, LogOut, Settings, Users } from "lucide-react";
 import { signOut } from "@/lib/actions";
 import { Logo } from "./Logo";
 
@@ -13,13 +13,14 @@ const ITEMS = [
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/posts", label: "Posts", icon: ListChecks },
   { href: "/cast", label: "Cast", icon: Users },
+  { href: "/internal", label: "Internal", icon: Building2 },
   { href: "/seasons", label: "Seasons", icon: Layers },
   { href: "/timeline", label: "Timeline", icon: ChartNoAxesGantt },
   { href: "/templates", label: "Templates", icon: FileStack },
   { href: "/settings", label: "Settings", icon: Settings },
   { href: "/help", label: "Help", icon: CircleHelp },
 ];
-const MORE_PATHS = ["/more", "/help", "/settings", "/timeline", "/seasons", "/templates"];
+const MORE_PATHS = ["/more", "/internal", "/help", "/settings", "/timeline", "/seasons", "/templates"];
 const MOBILE = [...ITEMS.slice(0, 4), { href: "/more", label: "More", icon: Ellipsis }];
 
 const active = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));

@@ -19,7 +19,7 @@ export default async function TemplatesPage() {
       <PageHeader help="templates" title="Templates" sub="The rules behind every plan. Make your own, copy one, or edit the steps. Plans you already made don't change." actions={<NewTemplate templates={w.templates} readOnly={w.readOnly} />} />
       <div className="space-y-9">
         <Section title="Cast" sub="Plans for speakers and cohorts. Each is counted from a date." list={w.templates.filter((t) => t.kind !== "organic_week")} w={w} />
-        <Section title="Internal" sub="Speaker Island's own accounts. These feed the Internal tab on the Cast page." list={w.templates.filter((t) => t.kind === "organic_week")} w={w} />
+        <Section title="Internal" sub="Speaker Island's own accounts. These feed the Internal page." list={w.templates.filter((t) => t.kind === "organic_week")} w={w} />
       </div>
     </>
   );

@@ -14,6 +14,10 @@ export interface Person {
 }
 export interface Group { key: string; title?: string; label?: string; note?: string; empty?: string; members: Person[] }
 
+const PALETTE = ["#8e3b90", "#0e97b8", "#c8895a", "#5b6bbf", "#3f8f6b", "#b4506f"];
+const tint = (name: string) => PALETTE[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % PALETTE.length];
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+
 /** The cast, as cards or a list, with a search box and a delete button on every person. */
 export function CastDirectory({ groups, readOnly }: { groups: Group[]; readOnly: boolean }) {
   const router = useRouter();
@@ -82,23 +86,18 @@ export function CastDirectory({ groups, readOnly }: { groups: Group[]; readOnly:
             {g.title && <h2 className="display text-2xl font-semibold mb-3">{g.title}</h2>}
             {g.label && <p className="text-[11px] font-bold uppercase tracking-[.12em] text-muted mb-2">{g.label}{g.note && <span className="ml-2 normal-case tracking-normal font-semibold text-[#8a5a05]">{g.note}</span>}</p>}
             {g.members.length === 0 ? <Empty title="No cast members yet">{g.empty}</Empty> : mode === "cards" ? (
-              <ul className="grid gap-3 sm:grid-cols-2">
+              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {g.members.map((m) => (
-                  <li key={m.id} className="relative">
-                    <Link href={`/cast/${m.id}`} className="block rounded-[var(--radius)] border border-line bg-surface p-4 hover:border-accent/40 active:scale-[.995] transition">
-                      <div className="flex items-center gap-3.5">
-                        <span className="grid size-12 place-items-center rounded-full bg-accent-soft text-accent display text-xl font-semibold">{m.name[0]}</span>
-                        <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-[17px] truncate">{m.name}</p>
-                          <p className="text-sm text-muted">{m.dateLabel}</p>
-                        </div>
-                        {m.days !== null && <div className="text-right"><p className="display text-2xl font-semibold leading-none">{Math.abs(m.days)}</p><p className="text-[11px] text-muted">{m.days >= 0 ? "days to go" : "days ago"}</p></div>}
-                      </div>
-                      <div className="mt-4 h-1.5 rounded-full bg-surface2 border border-line overflow-hidden"><div className="h-full bg-accent" style={{ width: `${m.total ? (m.done / m.total) * 100 : 0}%` }} /></div>
-                      <p className="mt-2 text-xs text-muted">{m.done} of {m.total} posts live{m.waiting ? ` · ${m.waiting} need approval` : ""}</p>
+                  <li key={m.id} className="group relative">
+                    <Link href={`/cast/${m.id}`} className={clsx("flex flex-col items-center rounded-[var(--radius)] border bg-surface px-4 pb-4 pt-6 text-center transition hover:border-accent/40 active:scale-[.995]", sel.has(m.id) ? "border-accent ring-2 ring-accent/15" : "border-line")}>
+                      <span className="grid size-16 place-items-center rounded-full display text-2xl font-semibold text-white" style={{ background: tint(m.name) }}>{initials(m.name)}</span>
+                      <p className="mt-3 w-full truncate font-semibold text-[17px]">{m.name}</p>
+                      <p className="mt-0.5 text-sm text-muted">{m.dateLabel}{m.days !== null ? ` · ${Math.abs(m.days)} ${m.days >= 0 ? "days to go" : "days ago"}` : ""}</p>
+                      <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full border border-line bg-surface2"><div className="h-full bg-accent" style={{ width: `${m.total ? (m.done / m.total) * 100 : 0}%` }} /></div>
+                      <p className="mt-2 text-xs text-muted">{m.done} of {m.total} live{m.waiting ? ` · ${m.waiting} need approval` : ""}</p>
                     </Link>
-                    {!readOnly && <div className="absolute right-2 top-2 rounded-lg bg-surface/95">{Pick({ m })}</div>}
-                    {!readOnly && <div className="absolute right-2 bottom-2 rounded-lg bg-surface/95">{Del({ m })}</div>}
+                    {!readOnly && <div className={clsx("absolute left-2 top-2 rounded-lg bg-surface/95 transition", sel.size ? "opacity-100" : "opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100")}>{Pick({ m })}</div>}
+                    {!readOnly && <div className="absolute right-2 top-2 rounded-lg bg-surface/95 opacity-100 transition md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">{Del({ m })}</div>}
                   </li>
                 ))}
               </ul>
