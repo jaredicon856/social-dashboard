@@ -5,7 +5,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, Download, Film, LayoutGrid, List as ListIcon, CalendarDays, Search, Users, ThumbsDown, Trash2, X } from "lucide-react";
 import { bulkEdit, deletePosts, rejectPosts, transition } from "@/lib/actions";
-import { addDays, type Status } from "@/lib/scheduling";
+import { addDays, diffDays, type Status } from "@/lib/scheduling";
 import { fmtDate, fmtTime, type Kind } from "@/lib/ui";
 import { useLabels } from "./LabelsContext";
 import { useOpenPost, usePostId } from "./OpenPost";
@@ -52,6 +52,10 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
   const [scope, setScope] = useState<"" | "cast" | "internal">(initial.scope === "cast" || initial.scope === "internal" ? initial.scope : "");
   const [tasks, setTasks] = useState(false);
   const [earlier, setEarlier] = useState(false);
+  // Opens on the current week. Pick other dates, or "All dates", to see more.
+  const [range, setRange] = useState<{ from: string; to: string } | null>(() => { const m = mondayOf(today); return { from: m, to: addDays(m, 6) }; });
+  const shift = (dir: 1 | -1) => setRange((r) => { if (!r) return r; const span = diffDays(r.to, r.from) + 1; return { from: addDays(r.from, dir * span), to: addDays(r.to, dir * span) }; });
+  const monthEnd = (d: string) => { const [y, m] = d.split("-").map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<"date" | "status" | "cast" | "owner">("date");
   const [bulk, setBulk] = useState<null | "reject" | "owner" | "date">(null);
@@ -64,7 +68,8 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
 
   const list = useMemo(() => rows.filter((r) => {
     if (!tasks && r.kind === "task") return false;
-    if (!earlier && chip !== "Late" && r.date < addDays(today, -7)) return false;
+    if (range && chip !== "Late" && (r.date < range.from || r.date > range.to)) return false;
+    if (!range && !earlier && chip !== "Late" && r.date < addDays(today, -7)) return false;
     if (castId && r.castId !== castId) return false;
     if (platform && !r.platforms.includes(platform)) return false;
     if (scope && r.scope !== scope) return false;
@@ -74,7 +79,7 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
     if (chip === "Late") return r.kind !== "task" && r.date <= addDays(today, 2) && !["Approved", "Scheduled", "Live", "Done"].includes(r.status);
     if (chip === "All") return true;
     return r.status === chip;
-  }), [rows, q, chip, castId, platform, scope, tasks, earlier, today, initial.phase]);
+  }), [rows, q, chip, castId, platform, scope, tasks, earlier, range, today, initial.phase]);
 
   const groups = useMemo(() => {
     const keyOf = (r: Row) => sort === "date" ? r.date : sort === "status" ? r.status : sort === "cast" ? r.castName ?? "No cast member" : r.owner ?? "No owner";
@@ -162,12 +167,28 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
           <option value="date">Sort: date</option><option value="status">Sort: status</option><option value="cast">Sort: cast member</option><option value="owner">Sort: owner</option>
         </select>
         <label className="shrink-0 text-[13px] font-medium text-muted flex items-center gap-1.5"><input type="checkbox" checked={tasks} onChange={(e) => setTasks(e.target.checked)} className="size-4 accent-[var(--accent)]" /> Tasks</label>
-        <label className="shrink-0 text-[13px] font-medium text-muted flex items-center gap-1.5"><input type="checkbox" checked={earlier} onChange={(e) => setEarlier(e.target.checked)} className="size-4 accent-[var(--accent)]" /> Earlier</label>
+        {!range && <label className="shrink-0 text-[13px] font-medium text-muted flex items-center gap-1.5"><input type="checkbox" checked={earlier} onChange={(e) => setEarlier(e.target.checked)} className="size-4 accent-[var(--accent)]" /> Earlier</label>}
       </div>
 
+      {view !== "calendar" && (
+        <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Dates shown">
+          <button aria-label="Earlier dates" disabled={!range} onClick={() => shift(-1)} className={clsx(btn.small, "w-9 !px-0")}><ChevronLeft size={18} /></button>
+          <button onClick={() => { const m = mondayOf(today); setRange({ from: m, to: addDays(m, 6) }); }} className={btn.small}>This week</button>
+          <button aria-label="Later dates" disabled={!range} onClick={() => shift(1)} className={clsx(btn.small, "w-9 !px-0")}><ChevronRight size={18} /></button>
+          <label className="flex items-center gap-1.5 text-[13px] text-muted">From
+            <input type="date" value={range?.from ?? ""} onChange={(e) => e.target.value && setRange((r) => ({ from: e.target.value, to: r && r.to >= e.target.value ? r.to : e.target.value }))} className={clsx(field, "!w-auto !py-1 h-9 !text-[13px]")} /></label>
+          <label className="flex items-center gap-1.5 text-[13px] text-muted">to
+            <input type="date" value={range?.to ?? ""} onChange={(e) => e.target.value && setRange((r) => ({ from: r && r.from <= e.target.value ? r.from : e.target.value, to: e.target.value }))} className={clsx(field, "!w-auto !py-1 h-9 !text-[13px]")} /></label>
+          <span className="flex gap-1.5 overflow-x-auto no-scrollbar">
+            {([["Next 30 days", () => setRange({ from: today, to: addDays(today, 30) })], ["This month", () => setRange({ from: `${today.slice(0, 8)}01`, to: monthEnd(today) })], ["All dates", () => setRange(null)]] as const).map(([l, f]) => (
+              <button key={l} onClick={f} className={clsx("shrink-0 h-9 rounded-full px-3.5 text-[13px] font-semibold border", l === "All dates" && !range ? "bg-ink text-white border-ink" : "bg-surface border-line")}>{l}</button>
+            ))}
+          </span>
+        </div>
+      )}
       {msg && <div role="status" className="fixed inset-x-4 top-4 z-40 flex items-start gap-3 rounded-xl border border-[#ecd9a8] bg-sun-soft px-4 py-3 text-sm text-[#6b4700] shadow-lg md:inset-x-auto md:right-10 md:w-[460px]"><div className="flex-1"><p className="font-medium">{msg.text}</p>{msg.list && <ul className="mt-1 list-disc pl-5">{msg.list.slice(0, 6).map((m) => <li key={m}>{m}</li>)}</ul>}</div><button type="button" onClick={() => setMsg(null)} aria-label="Dismiss" className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-black/10"><X size={14} /></button></div>}
 
-      {view === "grid" ? <PostGrid groups={groups} sort={sort} today={today} open={open} /> : view === "calendar" ? (
+      {view === "grid" ? <PostGrid groups={groups} sort={sort} today={today} range={range} open={open} /> : view === "calendar" ? (
         <CalendarView posts={list.map((r) => ({ id: r.id, title: r.title, date: r.date, time: r.time, kind: r.kind, status: r.status, castId: r.castId, platforms: r.platforms, locked: false }))}
           cast={cast} today={today} readOnly={readOnly} lockCast={castId || undefined} />
       ) : groups.length === 0 ? <Empty title="No posts match">Try clearing a filter.</Empty> : (
@@ -244,15 +265,21 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const mondayOf = (d: string) => addDays(d, -((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7));
 
-function PostGrid({ groups, sort, today, open }: { groups: [string, Row[]][]; sort: string; today: string; open: (id: string) => void }) {
+function PostGrid({ groups, sort, today, range, open }: { groups: [string, Row[]][]; sort: string; today: string; range: { from: string; to: string } | null; open: (id: string) => void }) {
   const labels = useLabels();
   const files = useMemo(() => groups.flatMap(([, items]) => items.flatMap((r) => (r.thumb ? [r.thumb] : []))), [groups]);
   const urlOf = useSignedUrls(files);
-  // By date: one week at a time, a column per day, so nothing scrolls sideways.
-  const [monday, setMonday] = useState(() => mondayOf(today));
   const byDay = useMemo(() => new Map(groups), [groups]);
-  const weekCount = DOW.reduce((n, _, i) => n + (byDay.get(addDays(monday, i))?.length ?? 0), 0);
-  if (!groups.length) return <Empty title="No posts match">Try clearing a filter.</Empty>;
+  // By date: a row per week, a column per day. A chosen range shows every week in it; "All dates" shows the weeks that have posts.
+  const mondays = useMemo(() => {
+    if (sort !== "date") return [];
+    if (!range) return [...new Set(groups.map(([d]) => mondayOf(d)))].sort();
+    const out: string[] = [];
+    for (let m = mondayOf(range.from); m <= range.to && out.length < 27; m = addDays(m, 7)) out.push(m);
+    return out;
+  }, [groups, sort, range]);
+  const total = groups.reduce((n, [, items]) => n + items.length, 0);
+  if (!groups.length && !range) return <Empty title="No posts match">Try clearing a filter.</Empty>;
 
   const Tile = ({ r, small }: { r: Row; small?: boolean }) => {
     const url = r.thumb ? urlOf(r.thumb) : null;
@@ -260,7 +287,7 @@ function PostGrid({ groups, sort, today, open }: { groups: [string, Row[]][]; so
     const color = KIND_META[r.kind].color;
     const media = url && r.thumb?.storage_path;
     return (
-      <button onClick={() => open(r.id)} aria-label={r.title} data-post-row={r.id} className="group flex w-full flex-col overflow-hidden rounded-xl border border-line bg-surface text-left transition hover:border-accent/40 active:scale-[.995]">
+      <button onClick={() => open(r.id)} aria-label={r.title} data-post-row={r.id} className="group flex w-full flex-col overflow-hidden rounded-lg border border-line bg-surface text-left transition hover:border-accent/40 active:scale-[.995]">
         {media && (
           <span className="relative block aspect-[4/3] w-full bg-surface2">
             {vid
@@ -270,12 +297,12 @@ function PostGrid({ groups, sort, today, open }: { groups: [string, Row[]][]; so
             {vid && <Film size={16} className="absolute right-2 top-2 text-white drop-shadow" />}
           </span>
         )}
-        <span className="flex flex-1 flex-col gap-1.5 p-2.5" style={media ? undefined : { borderTop: `3px solid ${color}` }}>
-          <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider" style={{ color }}>
+        <span className={clsx("flex flex-1 flex-col", small ? "gap-1 p-2" : "gap-1.5 p-3")} style={media ? undefined : { borderTop: `3px solid ${color}` }}>
+          <span className="flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider" style={{ color }}>
             <KindDot kind={r.kind} /> <span className="truncate">{labels.kinds[r.kind].label}</span>
           </span>
-          <span className={clsx("font-semibold leading-snug", small ? "line-clamp-3 text-[13px]" : "line-clamp-2 text-[14px]")}>{short(r.title)}</span>
-          <span className="truncate text-[11px] text-muted">{r.castName ? `${r.castName} · ` : ""}{fmtTime(r.time)}</span>
+          <span className={clsx("font-semibold leading-snug", small ? "line-clamp-2 text-[12.5px]" : "line-clamp-2 text-[14px]")}>{short(r.title)}</span>
+          <span className="truncate text-[10.5px] text-muted">{r.castName ? `${r.castName} · ` : ""}{fmtTime(r.time)}</span>
           <StatusBadge status={r.status} className="self-start" />
         </span>
       </button>
@@ -283,29 +310,29 @@ function PostGrid({ groups, sort, today, open }: { groups: [string, Row[]][]; so
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {sort === "date" && (
-        <section className="hidden md:block">
-          <div className="mb-3 flex items-center gap-2">
-            <h3 className="mr-auto text-[13px] font-bold uppercase tracking-[.08em] text-muted">Week of {fmtDate(monday, { month: "long", day: "numeric", year: "numeric" })} · {weekCount} {weekCount === 1 ? "post" : "posts"}</h3>
-            <button aria-label="Previous week" onClick={() => setMonday(addDays(monday, -7))} className={clsx(btn.small, "w-9 !px-0")}><ChevronLeft size={18} /></button>
-            <button onClick={() => setMonday(mondayOf(today))} className={btn.small}>This week</button>
-            <button aria-label="Next week" onClick={() => setMonday(addDays(monday, 7))} className={clsx(btn.small, "w-9 !px-0")}><ChevronRight size={18} /></button>
-          </div>
-          <div className="grid grid-cols-7 gap-2">
-            {DOW.map((name, i) => {
-              const d = addDays(monday, i);
-              const items = byDay.get(d) ?? [];
-              return (
-                <div key={d} className={clsx("min-h-[220px] min-w-0 rounded-xl p-1.5", d === today ? "bg-accent-soft/60" : "bg-surface2/50")}>
-                  <p className={clsx("px-1 pb-1.5 pt-0.5 text-[11px] font-bold uppercase tracking-wider", d === today ? "text-accent" : "text-muted")}>{name} <span className="font-semibold">{fmtDate(d, { month: "short", day: "numeric" })}</span></p>
-                  <div className="space-y-1.5">{items.map((r) => <Tile key={r.id} r={r} small />)}</div>
-                </div>
-              );
-            })}
-          </div>
-          {weekCount === 0 && <p className="mt-3 text-center text-sm text-muted">Nothing planned this week. Use the arrows to find the next one.</p>}
-        </section>
+        <div className="hidden space-y-4 md:block">
+          {mondays.map((monday) => (
+            <section key={monday}>
+              <h3 className="mb-1.5 text-[12px] font-bold uppercase tracking-[.08em] text-muted">Week of {fmtDate(monday, { month: "long", day: "numeric" })}</h3>
+              <div className="grid grid-cols-7 gap-1.5">
+                {DOW.map((name, i) => {
+                  const d = addDays(monday, i);
+                  const items = byDay.get(d) ?? [];
+                  const out = range && (d < range.from || d > range.to);
+                  return (
+                    <div key={d} className={clsx("min-h-[120px] min-w-0 rounded-xl p-1.5", d === today ? "today-pulse bg-accent-soft/60 ring-1 ring-accent/40" : "bg-surface2/50", out && "opacity-40")}>
+                      <p className={clsx("px-1 pb-1.5 pt-0.5 text-[10.5px] font-bold uppercase tracking-wider", d === today ? "text-accent" : "text-muted")}>{name} <span className="font-semibold">{fmtDate(d, { month: "short", day: "numeric" })}</span>{d === today && " · Today"}</p>
+                      <div className="space-y-1.5">{items.map((r) => <Tile key={r.id} r={r} small />)}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+          {range && total === 0 && <p className="text-center text-sm text-muted">Nothing planned in these dates. Use the arrows, pick other dates, or choose All dates.</p>}
+        </div>
       )}
       <div className={clsx("space-y-5", sort === "date" && "md:hidden")}>
         {groups.map(([key, items]) => (
@@ -318,6 +345,7 @@ function PostGrid({ groups, sort, today, open }: { groups: [string, Row[]][]; so
             </ul>
           </section>
         ))}
+        {!groups.length && <Empty title="Nothing in these dates">Use the arrows, pick other dates, or choose All dates.</Empty>}
       </div>
     </div>
   );

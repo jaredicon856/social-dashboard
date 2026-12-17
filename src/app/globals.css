@@ -98,6 +98,9 @@ h1, h2, h3 { letter-spacing: -0.015em; }
 
 .label { display: block; margin-bottom: 6px; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
 @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes todaypulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(142,59,144,.0) } 50% { box-shadow: 0 0 0 3px rgba(142,59,144,.28) } }
+.today-pulse { animation: todaypulse 2.8s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) { .today-pulse { animation: none } }
 @keyframes rise { from { transform: translateY(24px); opacity: .6 } to { transform: none; opacity: 1 } }
 @keyframes fadeout { to { opacity: 0 } }
 @keyframes riseout { to { transform: translateY(32px); opacity: 0 } }
