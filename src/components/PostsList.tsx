@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import clsx from "clsx";
 import Link from "next/link";
-import { Check, Download, Film, LayoutGrid, List as ListIcon, CalendarDays, Search, Users, ThumbsDown, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Download, Film, LayoutGrid, List as ListIcon, CalendarDays, Search, Users, ThumbsDown, Trash2, X } from "lucide-react";
 import { bulkEdit, deletePosts, rejectPosts, transition } from "@/lib/actions";
 import { addDays, type Status } from "@/lib/scheduling";
 import { fmtDate, fmtTime, type Kind } from "@/lib/ui";
@@ -248,13 +248,10 @@ function PostGrid({ groups, sort, today, open }: { groups: [string, Row[]][]; so
   const labels = useLabels();
   const files = useMemo(() => groups.flatMap(([, items]) => items.flatMap((r) => (r.thumb ? [r.thumb] : []))), [groups]);
   const urlOf = useSignedUrls(files);
-  // By date: one row per week, one column per day, so a month reads across and down instead of as one long strip.
-  const weeks = useMemo(() => {
-    if (sort !== "date") return [];
-    const m = new Map<string, Map<string, Row[]>>();
-    for (const [d, items] of groups) { const w = mondayOf(d); if (!m.has(w)) m.set(w, new Map()); m.get(w)!.set(d, items); }
-    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [groups, sort]);
+  // By date: one week at a time, a column per day, so nothing scrolls sideways.
+  const [monday, setMonday] = useState(() => mondayOf(today));
+  const byDay = useMemo(() => new Map(groups), [groups]);
+  const weekCount = DOW.reduce((n, _, i) => n + (byDay.get(addDays(monday, i))?.length ?? 0), 0);
   if (!groups.length) return <Empty title="No posts match">Try clearing a filter.</Empty>;
 
   const Tile = ({ r, small }: { r: Row; small?: boolean }) => {
@@ -287,24 +284,29 @@ function PostGrid({ groups, sort, today, open }: { groups: [string, Row[]][]; so
 
   return (
     <div className="space-y-6">
-      {sort === "date" && weeks.map(([monday, days]) => (
-        <section key={monday} className="hidden md:block">
-          <h3 className="mb-2 text-[13px] font-bold uppercase tracking-[.08em] text-muted">Week of {fmtDate(monday, { month: "short", day: "numeric" })}</h3>
+      {sort === "date" && (
+        <section className="hidden md:block">
+          <div className="mb-3 flex items-center gap-2">
+            <h3 className="mr-auto text-[13px] font-bold uppercase tracking-[.08em] text-muted">Week of {fmtDate(monday, { month: "long", day: "numeric", year: "numeric" })} · {weekCount} {weekCount === 1 ? "post" : "posts"}</h3>
+            <button aria-label="Previous week" onClick={() => setMonday(addDays(monday, -7))} className={clsx(btn.small, "w-9 !px-0")}><ChevronLeft size={18} /></button>
+            <button onClick={() => setMonday(mondayOf(today))} className={btn.small}>This week</button>
+            <button aria-label="Next week" onClick={() => setMonday(addDays(monday, 7))} className={clsx(btn.small, "w-9 !px-0")}><ChevronRight size={18} /></button>
+          </div>
           <div className="grid grid-cols-7 gap-2">
             {DOW.map((name, i) => {
               const d = addDays(monday, i);
-              const items = days.get(d) ?? [];
+              const items = byDay.get(d) ?? [];
               return (
-                <div key={d} className={clsx("min-w-0 rounded-xl p-1.5", d === today ? "bg-accent-soft/60" : "bg-surface2/50")}>
+                <div key={d} className={clsx("min-h-[220px] min-w-0 rounded-xl p-1.5", d === today ? "bg-accent-soft/60" : "bg-surface2/50")}>
                   <p className={clsx("px-1 pb-1.5 pt-0.5 text-[11px] font-bold uppercase tracking-wider", d === today ? "text-accent" : "text-muted")}>{name} <span className="font-semibold">{fmtDate(d, { month: "short", day: "numeric" })}</span></p>
                   <div className="space-y-1.5">{items.map((r) => <Tile key={r.id} r={r} small />)}</div>
-                  {!items.length && <p className="px-1 py-3 text-center text-[11px] text-muted/60">·</p>}
                 </div>
               );
             })}
           </div>
+          {weekCount === 0 && <p className="mt-3 text-center text-sm text-muted">Nothing planned this week. Use the arrows to find the next one.</p>}
         </section>
-      ))}
+      )}
       <div className={clsx("space-y-5", sort === "date" && "md:hidden")}>
         {groups.map(([key, items]) => (
           <section key={key}>

@@ -15,13 +15,13 @@ import { KindDot, Platforms, StatusBadge, btn, field } from "./ui";
 import { useLabels } from "./LabelsContext";
 
 export interface CalPost {
-  id: string; title: string; date: string; time: string | null; kind: Kind; status: string; castId: string | null; platforms: string[]; locked: boolean;
+  id: string; title: string; date: string; time: string | null; kind: Kind; status: string; castId: string | null; platforms: string[]; locked: boolean; scope?: "cast" | "internal";
 }
 
 const short = (t: string) => t.split("·").pop()!.replace(/\s*\(.*$/, "").trim() || t;
 const KINDS = Object.keys(KIND_META) as Kind[];
 
-export function CalendarView({ posts, cast, today, readOnly, lockCast }: { posts: CalPost[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean; lockCast?: string }) {
+export function CalendarView({ posts, cast, today, readOnly, lockCast, showScope }: { posts: CalPost[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean; lockCast?: string; showScope?: boolean }) {
   const ref = useRef<FullCalendar>(null);
   const open = useOpenPost();
   const labels = useLabels();
@@ -31,6 +31,7 @@ export function CalendarView({ posts, cast, today, readOnly, lockCast }: { posts
   const [selected, setSelected] = useState(today);
   const [off, setOff] = useState<Set<Kind>>(new Set(["task"]));
   const [castId, setCastId] = useState("");
+  const [scope, setScope] = useState<"" | "cast" | "internal">("");
   const [status, setStatus] = useState("");
   const [creating, setCreating] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -42,7 +43,7 @@ export function CalendarView({ posts, cast, today, readOnly, lockCast }: { posts
     return () => mq.removeEventListener("change", on);
   }, []);
 
-  const shown = useMemo(() => posts.filter((p) => !off.has(p.kind) && (!castId || p.castId === castId) && (!status || p.status === status)), [posts, off, castId, status]);
+  const shown = useMemo(() => posts.filter((p) => !off.has(p.kind) && (!castId || p.castId === castId) && (!scope || p.scope === scope) && (!status || p.status === status)), [posts, off, castId, scope, status]);
   const events = useMemo(() => shown.map((p) => ({
     id: p.id, title: short(p.title), start: p.time ? `${p.date}T${p.time.slice(0, 5)}` : p.date, allDay: !p.time,
     extendedProps: p, editable: !readOnly && desktop,
@@ -74,6 +75,13 @@ export function CalendarView({ posts, cast, today, readOnly, lockCast }: { posts
             <KindDot kind={k} /> {labels.kinds[k].label}
           </button>
         ))}
+        {showScope && (
+          <div className="flex shrink-0 rounded-xl border border-line bg-surface p-0.5" role="group" aria-label="Which posts">
+            {([["", "All posts"], ["cast", "Cast"], ["internal", "Internal"]] as const).map(([v, l]) => (
+              <button key={v} aria-pressed={scope === v} onClick={() => setScope(v)} className={clsx("h-8 px-3.5 rounded-[10px] text-[13px] font-semibold", scope === v ? "bg-ink text-white" : "text-muted")}>{l}</button>
+            ))}
+          </div>
+        )}
         {lockCast === undefined && <select aria-label="Cast member" value={castId} onChange={(e) => setCastId(e.target.value)} className={clsx(field, "!w-auto !py-1.5 h-9 !text-[13px] shrink-0")}>
           <option value="">Everyone</option>
           {cast.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
