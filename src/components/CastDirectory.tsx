@@ -128,7 +128,7 @@ export function CastDirectory({ groups, readOnly }: { groups: Group[]; readOnly:
       <ConfirmDelete open={askBulk} onOpenChange={setAskBulk} busy={pending}
         what={`${sel.size} cast ${sel.size === 1 ? "member" : "members"} and all their posts will be removed.`} onConfirm={removeSelected} />
       {sel.size > 0 && (
-        <div className="fixed z-30 inset-x-3 bottom-[76px] md:bottom-6 md:left-[calc(16rem+2.5rem)] md:right-auto md:w-[520px] rounded-2xl bg-ink text-white p-2.5 pl-4 shadow-xl flex flex-wrap items-center gap-2" role="region" aria-label="Selected cast members">
+        <div className="fixed z-30 inset-x-3 bottom-[76px] md:inset-x-auto md:bottom-6 md:left-[calc(50%+8rem)] md:-translate-x-1/2 md:w-[420px] rounded-2xl bg-ink text-white p-2.5 pl-5 shadow-[0_12px_40px_rgba(20,18,31,.35)] ring-1 ring-white/10 flex flex-wrap items-center gap-2" role="region" aria-label="Selected cast members">
           <span className="mr-auto text-sm font-semibold">{sel.size} selected</span>
           <button onClick={() => setAskBulk(true)} className="h-10 rounded-xl px-3.5 text-sm font-semibold bg-white/15 hover:bg-white/25 inline-flex items-center gap-1.5"><Trash2 size={15} /> Delete</button>
           <button onClick={() => { setSel(new Set()); setAskBulk(false); }} className="h-10 rounded-xl px-3 text-sm text-white/70">Clear</button>

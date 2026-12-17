@@ -201,7 +201,7 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
 
       <ConfirmDelete open={confirmDel} onOpenChange={setConfirmDel} busy={pending} what={`${sel.size} ${sel.size === 1 ? "post" : "posts"} and their files will be removed.`} onConfirm={removeSelected} />
       {sel.size > 0 && (
-        <div className="fixed z-30 inset-x-3 bottom-[76px] md:bottom-6 md:left-[calc(16rem+2.5rem)] md:right-auto md:w-[640px] rounded-2xl bg-ink text-white p-2.5 pl-4 shadow-xl space-y-2" role="region" aria-label="Selected posts">
+        <div className="fixed z-30 inset-x-3 bottom-[76px] md:inset-x-auto md:bottom-6 md:left-[calc(50%+8rem)] md:-translate-x-1/2 md:w-[min(720px,calc(100vw-20rem))] rounded-2xl bg-ink text-white p-2.5 pl-5 shadow-[0_12px_40px_rgba(20,18,31,.35)] ring-1 ring-white/10 space-y-2" role="region" aria-label="Selected posts">
           {bulk && (
             <form className="flex flex-wrap items-center gap-2 pt-1" onSubmit={(e) => { e.preventDefault(); applyBulk(); }}>
               {bulk === "date"
