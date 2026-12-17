@@ -70,7 +70,7 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
         ]} />
 
       <div className="flex items-center justify-between">
-        <h2 className="display text-2xl font-semibold">The plan</h2>
+        <div><h2 className="display text-2xl font-semibold">The plan</h2><p className="text-sm text-muted">Tasks are steps for the team. Posts go out on the platforms.</p></div>
         <div className="flex gap-2">
           <Link href={`/posts?cast=${m.id}`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold"><ListChecks size={16} /> All posts</Link>
           <NewPostButton cast={w.cast.map((c) => ({ id: c.id, name: c.name }))} castId={m.id} readOnly={w.readOnly} />
@@ -82,19 +82,25 @@ export default async function CastMember({ params }: { params: Promise<{ id: str
           const items = mine.filter((p) => (p.phase ?? "Other") === ph);
           return (
             <li key={ph}>
-              <p className="text-[11px] font-bold uppercase tracking-[.12em] text-muted mb-2">{ph}</p>
+              <div className="mb-2.5 flex items-baseline gap-3">
+                <h3 className="display text-xl font-semibold">{ph}</h3>
+                <span className="text-sm text-muted">{items.filter((p) => isDone(p.status)).length} of {items.length} done · {items.filter((p) => p.item_kind === "task").length} {items.filter((p) => p.item_kind === "task").length === 1 ? "task" : "tasks"}, {items.filter((p) => p.item_kind !== "task").length} {items.filter((p) => p.item_kind !== "task").length === 1 ? "post" : "posts"}</span>
+              </div>
               <Card className="divide-y divide-line">
                 {items.map((p) => {
                   const task = p.item_kind === "task";
                   const past = p.scheduled_date < today && !isDone(p.status);
                   return (
-                    <OpenPost key={p.id} id={p.id} className="row-link group w-full text-left flex items-start gap-3 p-4 md:px-5">
+                    <OpenPost key={p.id} id={p.id} className="row-link group w-full text-left flex items-start gap-3.5 p-4 md:px-6 md:py-[18px]">
                       <span className="mt-0.5 text-accent shrink-0">{isDone(p.status) ? <CircleCheck size={20} /> : <Circle size={20} className="text-line" />}</span>
                       <span className="min-w-0 flex-1">
-                        <span className={task ? "block text-[15px] text-ink/80" : "block font-semibold leading-snug"}>{task ? p.title : p.title.split("·").pop()?.replace(/\s*\(.*$/, "").trim()}</span>
+                        <span className="flex flex-wrap items-center gap-2">
+                          {task && <span className="rounded-md bg-sun-soft px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#6b4700]">Task</span>}
+                          <span className={task ? "text-[16px] font-medium leading-snug" : "text-[16px] font-semibold leading-snug"}>{task ? p.title : p.title.split("·").pop()?.replace(/\s*\(.*$/, "").trim()}</span>
+                        </span>
                         <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                           <span className={past ? "text-hot font-semibold" : ""}>{fmtDate(p.scheduled_date)}{!task && ` · ${fmtTime(p.scheduled_time)}`}</span>
-                          {task ? <span>Task · {p.owner_text}</span> : <><KindDot kind={kindOf(p, kinds)} size={7} /><Platforms list={w.platforms.filter((x) => x.post_id === p.id).map((x) => x.platform)} /></>}
+                          {task ? <span>{p.owner_text ? `Owner: ${p.owner_text}` : "No owner yet"}</span> : <><KindDot kind={kindOf(p, kinds)} size={7} /><Platforms list={w.platforms.filter((x) => x.post_id === p.id).map((x) => x.platform)} /></>}
                         </span>
                       </span>
                       {!task && <StatusBadge status={p.status} className="self-start" />}
