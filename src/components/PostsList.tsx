@@ -19,15 +19,15 @@ import type { MediaRow } from "@/lib/types";
 
 export interface Row {
   id: string; title: string; date: string; time: string | null; kind: Kind; status: Status; castId: string | null; castName: string | null;
-  platforms: string[]; placement: string | null; mix: string | null; owner: string | null; phase: string | null; thumb?: MediaRow | null;
+  platforms: string[]; placement: string | null; mix: string | null; owner: string | null; phase: string | null; thumb?: MediaRow | null; scope?: "cast" | "internal";
 }
 
 const CHIPS = ["All", "Needs approval", "Late", "Approved", "Idea"] as const;
 type View = "list" | "grid" | "calendar";
 const short = (t: string) => t.split("·").pop()!.replace(/\s*\(.*$/, "").trim() || t;
 
-export function PostsList({ rows, cast, today, readOnly, initial, internal, peopleHref }: {
-  rows: Row[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean; initial: { cast?: string; phase?: string; status?: string; view?: string }; internal?: boolean; peopleHref?: string;
+export function PostsList({ rows, cast, today, readOnly, initial, internal, peopleHref, showScope }: {
+  rows: Row[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean; initial: { cast?: string; phase?: string; status?: string; view?: string; scope?: string }; internal?: boolean; showScope?: boolean; peopleHref?: string;
 }) {
   const open = useOpenPost();
   const openId = usePostId();
@@ -49,6 +49,7 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
   const [castId, setCastId] = useState(initial.cast ?? "");
   const [view, setView] = useState<View>(initial.view === "grid" || initial.view === "calendar" ? initial.view : "list");
   const [platform, setPlatform] = useState("");
+  const [scope, setScope] = useState<"" | "cast" | "internal">(initial.scope === "cast" || initial.scope === "internal" ? initial.scope : "");
   const [tasks, setTasks] = useState(false);
   const [earlier, setEarlier] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -66,13 +67,14 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
     if (!earlier && chip !== "Late" && r.date < addDays(today, -7)) return false;
     if (castId && r.castId !== castId) return false;
     if (platform && !r.platforms.includes(platform)) return false;
+    if (scope && r.scope !== scope) return false;
     if (initial.phase && r.phase !== initial.phase) return false;
     if (q && !`${r.title} ${r.castName ?? ""} ${r.owner ?? ""}`.toLowerCase().includes(q.toLowerCase())) return false;
     if (chip === "Needs approval") return r.status === "Ready for approval";
     if (chip === "Late") return r.kind !== "task" && r.date <= addDays(today, 2) && !["Approved", "Scheduled", "Live", "Done"].includes(r.status);
     if (chip === "All") return true;
     return r.status === chip;
-  }), [rows, q, chip, castId, platform, tasks, earlier, today, initial.phase]);
+  }), [rows, q, chip, castId, platform, scope, tasks, earlier, today, initial.phase]);
 
   const groups = useMemo(() => {
     const keyOf = (r: Row) => sort === "date" ? r.date : sort === "status" ? r.status : sort === "cast" ? r.castName ?? "No cast member" : r.owner ?? "No owner";
@@ -135,6 +137,13 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
         <button onClick={exportCsv} className={clsx(btn.ghost, "!px-3.5")} aria-label="Export CSV"><Download size={17} /><span className="hidden md:inline">Export</span></button>
         <span className="hidden md:block"><NewPostButton cast={cast} readOnly={readOnly} /></span>
       </div>
+      {showScope && (
+        <div className="mb-3 inline-flex rounded-xl border border-line bg-surface p-0.5" role="group" aria-label="Which posts">
+          {([["", "All posts"], ["cast", "Cast"], ["internal", "Internal"]] as const).map(([v, l]) => (
+            <button key={v} aria-pressed={scope === v} onClick={() => setScope(v)} className={clsx("h-9 px-4 rounded-[10px] text-[13px] font-semibold", scope === v ? "bg-ink text-white" : "text-muted")}>{l}</button>
+          ))}
+        </div>
+      )}
       <div className="flex gap-2 overflow-x-auto no-scrollbar pb-3 -mx-4 px-4 md:mx-0 md:px-0 items-center">
         {CHIPS.map((c) => (
           <button key={c} aria-pressed={chip === c} onClick={() => setChip(c)}
