@@ -76,9 +76,13 @@ export function NewTemplate({ templates, readOnly }: { templates: { id: string; 
         <label className="block"><span className="label">Name</span><input autoFocus required value={name} onChange={(e) => setName(e.target.value)} placeholder="Season 3 spotlight" className={field} /></label>
         <label className="block"><span className="label">Type</span>
           <select value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); setFrom(""); }} className={field}>
-            <option value="speaker_cycle">Spotlight plan (one cast member)</option>
-            <option value="cohort_reveal">Cohort reveals</option>
-            <option value="organic_week">Weekly organic rhythm</option>
+            <optgroup label="Cast">
+              <option value="speaker_cycle">Spotlight plan (one cast member)</option>
+              <option value="cohort_reveal">Cohort reveals</option>
+            </optgroup>
+            <optgroup label="Internal">
+              <option value="organic_week">Weekly organic rhythm</option>
+            </optgroup>
           </select></label>
         <label className="block"><span className="label">Start from</span>
           <select value={from} onChange={(e) => setFrom(e.target.value)} className={field}>
