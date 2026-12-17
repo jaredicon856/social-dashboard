@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import clsx from "clsx";
 import Link from "next/link";
-import { Check, Download, Film, ImageIcon, LayoutGrid, List as ListIcon, CalendarDays, Search, Users, ThumbsDown, Trash2, X } from "lucide-react";
+import { Check, Download, Film, LayoutGrid, List as ListIcon, CalendarDays, Search, Users, ThumbsDown, Trash2, X } from "lucide-react";
 import { bulkEdit, deletePosts, rejectPosts, transition } from "@/lib/actions";
 import { addDays, type Status } from "@/lib/scheduling";
 import { fmtDate, fmtTime, type Kind } from "@/lib/ui";
@@ -233,35 +233,41 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
 
 /** Instagram-style grid: newest first, three across, cover image or a colored title tile. */
 function PostGrid({ rows, open }: { rows: Row[]; open: (id: string) => void }) {
+  const labels = useLabels();
   const sorted = useMemo(() => [...rows].sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? "")), [rows]);
   const files = useMemo(() => sorted.flatMap((r) => (r.thumb ? [r.thumb] : [])), [sorted]);
   const urlOf = useSignedUrls(files);
   if (!sorted.length) return <Empty title="No posts match">Try clearing a filter.</Empty>;
   return (
-    <ul className="grid grid-cols-3 gap-1 md:grid-cols-4 md:gap-2 xl:grid-cols-5" aria-label="Post grid">
+    <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4" aria-label="Post grid">
       {sorted.map((r) => {
         const url = r.thumb ? urlOf(r.thumb) : null;
         const vid = r.thumb && (r.thumb.kind === "video" || (r.thumb.mime ?? "").startsWith("video/"));
         const color = KIND_META[r.kind].color;
+        const when = `${fmtDate(r.date, { month: "short", day: "numeric" })}${r.time ? ` · ${fmtTime(r.time)}` : ""}`;
+        const media = url && r.thumb?.storage_path;
         return (
           <li key={r.id} data-post-row={r.id}>
-            <button onClick={() => open(r.id)} aria-label={r.title} className="group relative block aspect-[4/5] w-full overflow-hidden rounded-lg border border-line bg-surface2 text-left">
-              {url && r.thumb?.storage_path ? (
-                vid
-                  ? <video src={`${url}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" />
-                  // eslint-disable-next-line @next/next/no-img-element
-                  : <img src={url} alt="" className="size-full object-cover" />
-              ) : (
-                <span className="flex size-full flex-col justify-between p-2.5 md:p-3.5" style={{ background: `color-mix(in srgb, ${color} 14%, white)` }}>
-                  <span className="line-clamp-5 text-[12px] md:text-[15px] font-semibold leading-snug">{short(r.title)}</span>
-                  <span className="text-muted">{r.thumb ? <Film size={18} /> : <ImageIcon size={18} />}</span>
+            <button onClick={() => open(r.id)} aria-label={r.title} className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left transition hover:border-accent/40 active:scale-[.995]">
+              {media && (
+                <span className="relative block aspect-[4/3] w-full bg-surface2">
+                  {vid
+                    ? <video src={`${url}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" />
+                    // eslint-disable-next-line @next/next/no-img-element
+                    : <img src={url} alt="" className="size-full object-cover" />}
+                  {vid && <Film size={16} className="absolute right-2 top-2 text-white drop-shadow" />}
                 </span>
               )}
-              <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6 text-[11px] font-semibold text-white">
-                <span className="truncate">{r.castName ?? fmtDate(r.date, { month: "short", day: "numeric" })}</span>
-                <span className="shrink-0 opacity-90">{r.status}</span>
+              <span className="flex flex-1 flex-col gap-2 p-3.5" style={media ? undefined : { borderTop: `4px solid ${color}` }}>
+                <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider" style={{ color }}>
+                  <KindDot kind={r.kind} /> {labels.kinds[r.kind].label}
+                </span>
+                <span className="line-clamp-3 text-[15px] font-semibold leading-snug">{short(r.title)}</span>
+                <span className="mt-auto flex items-center justify-between gap-2 pt-1">
+                  <span className="truncate text-xs text-muted">{r.castName ? `${r.castName} · ` : ""}{when}</span>
+                  <StatusBadge status={r.status} className="shrink-0" />
+                </span>
               </span>
-              {vid && <Film size={16} className="absolute right-2 top-2 text-white drop-shadow" />}
             </button>
           </li>
         );
