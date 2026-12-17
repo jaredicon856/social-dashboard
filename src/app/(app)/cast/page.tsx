@@ -13,25 +13,27 @@ export default async function CastPage({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const w = await loadWorkspace();
   const today = todayIso();
-  const groups = w.seasons.map((s) => ({
-    season: s,
-    cohorts: w.cohorts.filter((c) => c.season_id === s.id).map((c) => ({ cohort: c, members: w.cast.filter((m) => m.cohort_id === c.id) })),
-    loose: w.cast.filter((m) => m.season_id === s.id && !m.cohort_id),
-  }));
+  const cohortName = (m: (typeof w.cast)[number]) => {
+    const season = w.seasons.find((x) => x.id === m.season_id);
+    const cohort = w.cohorts.find((x) => x.id === m.cohort_id);
+    return cohort ? cohortLabel(season, cohort) : season?.name ?? "No season";
+  };
+  const plansOf = (m: (typeof w.cast)[number]) => {
+    const own = w.cycles.find((cy) => cy.kind === "cast" && cy.cast_member_id === m.id);
+    const reveal = m.cohort_id ? w.cycles.find((cy) => cy.kind === "cohort" && cy.cohort_id === m.cohort_id) : undefined;
+    return [
+      ...(own ? [w.templates.find((t) => t.id === own.template_id)?.name ?? "Spotlight plan"] : []),
+      ...(reveal ? ["Cohort reveal"] : []),
+    ];
+  };
   const person = (m: (typeof w.cast)[number]) => {
     const ps = w.posts.filter((p) => p.cast_member_id === m.id && p.item_kind === "post");
     return { id: m.id, name: m.name, business: m.business ?? null, dateLabel: m.episode_date ? fmtDate(m.episode_date, { month: "short", day: "numeric", year: "numeric" }) : "No date yet",
-      days: m.episode_date ? diffDays(m.episode_date, today) : null, total: ps.length, done: ps.filter((p) => ["Live", "Done"].includes(p.status)).length, waiting: ps.filter((p) => p.status === "Ready for approval").length };
+      days: m.episode_date ? diffDays(m.episode_date, today) : null, total: ps.length, done: ps.filter((p) => ["Live", "Done"].includes(p.status)).length, waiting: ps.filter((p) => p.status === "Ready for approval").length,
+      plans: plansOf(m), where: cohortName(m), sortKey: m.episode_date ?? "9999-12-31" };
   };
-  const people = groups.flatMap(({ season, cohorts, loose }) => [
-    ...cohorts.map(({ cohort, members }, i) => ({
-      key: cohort.id, title: i === 0 ? season.name : undefined,
-      label: `${cohortLabel(season, cohort)}${cohort.start_date ? ` · starts ${fmtDate(cohort.start_date, { month: "short", day: "numeric", year: "numeric" })}` : ""}`,
-      note: cohort.start_date && !cohort.start_date_confirmed ? "not confirmed" : undefined,
-      empty: cohort.start_date ? "Their reveal posts are already on the calendar." : "Add someone to begin.", members: members.map(person),
-    })),
-    ...(loose.length ? [{ key: `${season.id}-loose`, title: cohorts.length ? undefined : season.name, members: loose.map(person) }] : []),
-  ]);
+  // One list in episode order, so nobody sits alone in a group. Season and cohort show on each card, and the filter narrows by them.
+  const people = [{ key: "all", members: w.cast.map(person).sort((a, b) => a.sortKey.localeCompare(b.sortKey) || a.name.localeCompare(b.name)) }];
   if (sp.view === "list" || sp.view === "grid" || sp.view === "calendar") {
     const kinds = cycleKinds(w);
     const names = new Map(w.cast.map((c) => [c.id, c.name]));

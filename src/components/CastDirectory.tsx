@@ -10,7 +10,7 @@ import { Empty, field } from "./ui";
 import { ConfirmDelete } from "./ConfirmDelete";
 
 export interface Person {
-  id: string; name: string; business: string | null; dateLabel: string; days: number | null; total: number; done: number; waiting: number;
+  id: string; name: string; business: string | null; dateLabel: string; days: number | null; total: number; done: number; waiting: number; plans: string[]; where: string;
 }
 export interface Group { key: string; title?: string; label?: string; note?: string; empty?: string; members: Person[] }
 
@@ -30,8 +30,10 @@ export function CastDirectory({ groups, readOnly }: { groups: Group[]; readOnly:
   const [pending, start] = useTransition();
   const toggle = (id: string) => setSel((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const all = useMemo(() => groups.flatMap((g) => g.members), [groups]);
+  const [where, setWhere] = useState("");
   const needle = q.trim().toLowerCase();
-  const shown = useMemo(() => groups.map((g) => ({ ...g, members: needle ? g.members.filter((m) => `${m.name} ${m.business ?? ""}`.toLowerCase().includes(needle)) : g.members })), [groups, needle]);
+  const wheres = useMemo(() => [...new Set(groups.flatMap((g) => g.members.map((m) => m.where)))], [groups]);
+  const shown = useMemo(() => groups.map((g) => ({ ...g, members: g.members.filter((m) => (!needle || `${m.name} ${m.business ?? ""}`.toLowerCase().includes(needle)) && (!where || m.where === where)) })), [groups, needle, where]);
   const count = shown.reduce((n, g) => n + g.members.length, 0);
 
   const remove = (id: string) => start(async () => {
@@ -70,6 +72,12 @@ export function CastDirectory({ groups, readOnly }: { groups: Group[]; readOnly:
           <span className="sr-only">Search cast members</span>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search cast members" className={clsx(field, "!pl-10")} />
         </label>
+        {wheres.length > 1 && (
+          <select aria-label="Season and cohort" value={where} onChange={(e) => setWhere(e.target.value)} className={clsx(field, "!w-auto shrink-0")}>
+            <option value="">All seasons</option>
+            {wheres.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        )}
         <div className="flex shrink-0 rounded-xl border border-line bg-surface p-0.5" role="group" aria-label="Cast layout">
           {([["cards", LayoutGrid, "Grid"], ["list", ListIcon, "List"]] as const).map(([v, Icon, l]) => (
             <button key={v} aria-pressed={mode === v} onClick={() => setMode(v)} className={clsx("h-10 px-3 rounded-[10px] text-[13px] font-semibold inline-flex items-center gap-1.5", mode === v ? "bg-ink text-white" : "text-muted")}>
@@ -79,9 +87,9 @@ export function CastDirectory({ groups, readOnly }: { groups: Group[]; readOnly:
         </div>
       </div>
       {err && <p role="alert" className="mb-4 rounded-xl bg-hot-soft px-4 py-2.5 text-sm text-hot">{err}</p>}
-      {needle && count === 0 && <Empty title="No one matches">Try a different name.</Empty>}
+      {(needle || where) && count === 0 && <Empty title="No one matches">Try a different name.</Empty>}
       <div className="space-y-9">
-        {shown.map((g) => (!needle || g.members.length > 0) && (
+        {shown.map((g) => (!(needle || where) || g.members.length > 0) && (
           <section key={g.key}>
             {g.title && <h2 className="display text-2xl font-semibold mb-3">{g.title}</h2>}
             {g.label && <p className="text-[11px] font-bold uppercase tracking-[.12em] text-muted mb-2">{g.label}{g.note && <span className="ml-2 normal-case tracking-normal font-semibold text-[#8a5a05]">{g.note}</span>}</p>}
@@ -93,6 +101,10 @@ export function CastDirectory({ groups, readOnly }: { groups: Group[]; readOnly:
                       <span className="grid size-16 place-items-center rounded-full display text-2xl font-semibold text-white" style={{ background: tint(m.name) }}>{initials(m.name)}</span>
                       <p className="mt-3 w-full truncate font-semibold text-[17px]">{m.name}</p>
                       <p className="mt-0.5 text-sm text-muted">{m.dateLabel}{m.days !== null ? ` · ${Math.abs(m.days)} ${m.days >= 0 ? "days to go" : "days ago"}` : ""}</p>
+                      <p className="mt-0.5 text-[11px] font-bold uppercase tracking-wider text-muted/80">{m.where}</p>
+                      <span className="mt-2 flex flex-wrap justify-center gap-1.5">
+                        {m.plans.length ? m.plans.map((pl) => <span key={pl} className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent">{pl}</span>) : <span className="rounded-full bg-surface2 px-2.5 py-0.5 text-[11px] font-semibold text-muted">No plan yet</span>}
+                      </span>
                       <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full border border-line bg-surface2"><div className="h-full bg-accent" style={{ width: `${m.total ? (m.done / m.total) * 100 : 0}%` }} /></div>
                       <p className="mt-2 text-xs text-muted">{m.done} of {m.total} live{m.waiting ? ` · ${m.waiting} need approval` : ""}</p>
                     </Link>
@@ -110,7 +122,7 @@ export function CastDirectory({ groups, readOnly }: { groups: Group[]; readOnly:
                       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent display text-base font-semibold">{m.name[0]}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{m.name}{m.business && <span className="font-normal text-muted"> · {m.business}</span>}</span>
-                        <span className="block text-xs text-muted">{m.dateLabel} · {m.done} of {m.total} live{m.waiting ? ` · ${m.waiting} need approval` : ""}</span>
+                        <span className="block text-xs text-muted">{m.dateLabel} · {m.where} · {m.plans.length ? m.plans.join(" + ") : "No plan yet"} · {m.done} of {m.total} live{m.waiting ? ` · ${m.waiting} need approval` : ""}</span>
                       </span>
                       {m.days !== null && <span className="shrink-0 text-xs text-muted">{Math.abs(m.days)} {m.days >= 0 ? "days to go" : "days ago"}</span>}
                     </Link>
