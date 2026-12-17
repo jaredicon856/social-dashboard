@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import clsx from "clsx";
-import { Check, Download, Film, ImageIcon, LayoutGrid, List as ListIcon, CalendarDays, Search, ThumbsDown, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { Check, Download, Film, ImageIcon, LayoutGrid, List as ListIcon, CalendarDays, Search, Users, ThumbsDown, Trash2, X } from "lucide-react";
 import { bulkEdit, deletePosts, rejectPosts, transition } from "@/lib/actions";
 import { addDays, type Status } from "@/lib/scheduling";
 import { fmtDate, fmtTime, type Kind } from "@/lib/ui";
@@ -24,8 +25,8 @@ const CHIPS = ["All", "Needs approval", "Late", "Approved", "Idea"] as const;
 type View = "list" | "grid" | "calendar";
 const short = (t: string) => t.split("·").pop()!.replace(/\s*\(.*$/, "").trim() || t;
 
-export function PostsList({ rows, cast, today, readOnly, initial, internal }: {
-  rows: Row[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean; initial: { cast?: string; phase?: string; status?: string; view?: string }; internal?: boolean;
+export function PostsList({ rows, cast, today, readOnly, initial, internal, peopleHref }: {
+  rows: Row[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean; initial: { cast?: string; phase?: string; status?: string; view?: string }; internal?: boolean; peopleHref?: string;
 }) {
   const open = useOpenPost();
   const openId = usePostId();
@@ -123,6 +124,7 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal }: {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search posts, people, owners" className={clsx(field, "!pl-10")} />
         </label>
         <div className="flex rounded-xl border border-line bg-surface p-0.5 shrink-0" role="group" aria-label="View">
+          {peopleHref && <Link href={peopleHref} className="h-10 px-3 rounded-[10px] text-[13px] font-semibold inline-flex items-center gap-1.5 text-muted"><Users size={16} /><span className="hidden md:inline">People</span></Link>}
           {([["list", ListIcon, "List"], ["grid", LayoutGrid, "Grid"], ["calendar", CalendarDays, "Calendar"]] as const).map(([v, Icon, l]) => (
             <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={clsx("h-10 px-3 rounded-[10px] text-[13px] font-semibold inline-flex items-center gap-1.5", view === v ? "bg-ink text-white" : "text-muted")}>
               <Icon size={16} /><span className="hidden md:inline">{l}</span>
