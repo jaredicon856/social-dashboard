@@ -18,7 +18,9 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
   const [f, setF] = useState({ name: "", business: "", date: "", season: seasons[0]?.id ?? "", cohort: "", plan: "", upsell: false, handles: {} as Record<string, string> });
   // A new person starts in their cohort's reveal schedule when it has a start date. Otherwise they start empty. A spotlight plan is chosen on purpose.
   const cohortStart = cohorts.find((c) => c.id === f.cohort)?.start_date ?? null;
-  const plan = f.plan === "reveal" && !cohortStart ? "none" : f.plan || (cohortStart ? "reveal" : "none");
+  const plan = f.plan || (cohortStart ? "reveal" : "none");
+  const revealBlocked = plan === "reveal" && !cohortStart;
+  const revealWhy = !f.cohort ? "Choose a cohort first. The reveal posts count back from its start date." : "This cohort has no start date yet, so reveal posts can't be built. Pick another cohort or set its start date.";
   const spotlight = plan !== "none" && plan !== "reveal";
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -57,10 +59,11 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
             <label className="block"><span className="label">Plan</span>
               <select value={plan} onChange={(e) => setF({ ...f, plan: e.target.value })} className={field}>
                 <option value="none">No plan yet (add posts by hand)</option>
-                <option value="reveal" disabled={!cohortStart}>Cohort reveal{cohortStart ? "" : " (pick a cohort with a start date)"}</option>
+                <option value="reveal">Cohort reveal</option>
                 {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
               {spotlight && <span className="mt-1 block text-xs text-muted">Counted from the episode date, so it needs one.</span>}</label>
+            {revealBlocked && <p role="alert" className="rounded-xl bg-hot-soft px-4 py-2.5 text-sm font-semibold text-hot">{revealWhy}</p>}
             <fieldset>
               <legend className="label">Social links <span className="font-normal normal-case tracking-normal text-muted">(optional, for cross posting and tagging)</span></legend>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -77,7 +80,7 @@ export function AddCast({ seasons, cohorts = [], templates = [], readOnly }: { s
               <span>Also add the Jason Blair podcast clip <span className="text-muted">(only for speakers who booked that upsell)</span></span>
             </label>}
             {err && <p role="alert" className="rounded-xl bg-hot-soft px-4 py-2.5 text-sm text-hot">{err}</p>}
-            <button disabled={pending || readOnly} className={clsx(btn.primary, "w-full h-12")}>{readOnly ? "Demo is read-only" : pending ? "Adding…" : spotlight ? "Create plan" : plan === "reveal" ? "Add and build reveals" : "Add cast member"}</button>
+            <button disabled={pending || readOnly || revealBlocked} className={clsx(btn.primary, "w-full h-12")}>{readOnly ? "Demo is read-only" : pending ? "Adding…" : spotlight ? "Create plan" : plan === "reveal" ? "Add and build reveals" : "Add cast member"}</button>
           </form>
         </div></Dialog.Content>
       </Dialog.Portal>
