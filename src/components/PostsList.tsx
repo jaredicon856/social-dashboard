@@ -241,53 +241,82 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
 }
 
 /** Instagram-style grid: newest first, three across, cover image or a colored title tile. */
+const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const mondayOf = (d: string) => addDays(d, -((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7));
+
 function PostGrid({ groups, sort, today, open }: { groups: [string, Row[]][]; sort: string; today: string; open: (id: string) => void }) {
   const labels = useLabels();
   const files = useMemo(() => groups.flatMap(([, items]) => items.flatMap((r) => (r.thumb ? [r.thumb] : []))), [groups]);
   const urlOf = useSignedUrls(files);
+  // By date: one row per week, one column per day, so a month reads across and down instead of as one long strip.
+  const weeks = useMemo(() => {
+    if (sort !== "date") return [];
+    const m = new Map<string, Map<string, Row[]>>();
+    for (const [d, items] of groups) { const w = mondayOf(d); if (!m.has(w)) m.set(w, new Map()); m.get(w)!.set(d, items); }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [groups, sort]);
   if (!groups.length) return <Empty title="No posts match">Try clearing a filter.</Empty>;
+
+  const Tile = ({ r, small }: { r: Row; small?: boolean }) => {
+    const url = r.thumb ? urlOf(r.thumb) : null;
+    const vid = r.thumb && (r.thumb.kind === "video" || (r.thumb.mime ?? "").startsWith("video/"));
+    const color = KIND_META[r.kind].color;
+    const media = url && r.thumb?.storage_path;
+    return (
+      <button onClick={() => open(r.id)} aria-label={r.title} data-post-row={r.id} className="group flex w-full flex-col overflow-hidden rounded-xl border border-line bg-surface text-left transition hover:border-accent/40 active:scale-[.995]">
+        {media && (
+          <span className="relative block aspect-[4/3] w-full bg-surface2">
+            {vid
+              ? <video src={`${url}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" />
+              // eslint-disable-next-line @next/next/no-img-element
+              : <img src={url} alt="" className="size-full object-cover" />}
+            {vid && <Film size={16} className="absolute right-2 top-2 text-white drop-shadow" />}
+          </span>
+        )}
+        <span className="flex flex-1 flex-col gap-1.5 p-2.5" style={media ? undefined : { borderTop: `3px solid ${color}` }}>
+          <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider" style={{ color }}>
+            <KindDot kind={r.kind} /> <span className="truncate">{labels.kinds[r.kind].label}</span>
+          </span>
+          <span className={clsx("font-semibold leading-snug", small ? "line-clamp-3 text-[13px]" : "line-clamp-2 text-[14px]")}>{short(r.title)}</span>
+          <span className="truncate text-[11px] text-muted">{r.castName ? `${r.castName} · ` : ""}{fmtTime(r.time)}</span>
+          <StatusBadge status={r.status} className="self-start" />
+        </span>
+      </button>
+    );
+  };
+
   return (
-    <div className="space-y-5">
-      {groups.map(([key, items]) => (
-        <section key={key}>
-          <h3 className={clsx("sticky top-0 z-10 -mx-4 px-4 md:mx-0 md:px-0 py-2 bg-bg/95 backdrop-blur text-[13px] font-bold uppercase tracking-[.08em]", sort === "date" && key === today ? "text-accent" : "text-muted")}>
-            {sort === "date" ? <>{key === today ? "Today · " : ""}{fmtDate(key, { weekday: "long", month: "short", day: "numeric" })}</> : <>{key} · {items.length}</>}
-          </h3>
-          <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-4 xl:grid-cols-5" aria-label="Post grid">
-            {items.map((r) => {
-              const url = r.thumb ? urlOf(r.thumb) : null;
-              const vid = r.thumb && (r.thumb.kind === "video" || (r.thumb.mime ?? "").startsWith("video/"));
-              const color = KIND_META[r.kind].color;
-              const media = url && r.thumb?.storage_path;
+    <div className="space-y-6">
+      {sort === "date" && weeks.map(([monday, days]) => (
+        <section key={monday} className="hidden md:block">
+          <h3 className="mb-2 text-[13px] font-bold uppercase tracking-[.08em] text-muted">Week of {fmtDate(monday, { month: "short", day: "numeric" })}</h3>
+          <div className="grid grid-cols-7 gap-2">
+            {DOW.map((name, i) => {
+              const d = addDays(monday, i);
+              const items = days.get(d) ?? [];
               return (
-                <li key={r.id} data-post-row={r.id}>
-                  <button onClick={() => open(r.id)} aria-label={r.title} className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-line bg-surface text-left transition hover:border-accent/40 active:scale-[.995]">
-                    {media && (
-                      <span className="relative block aspect-[4/3] w-full bg-surface2">
-                        {vid
-                          ? <video src={`${url}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" />
-                          // eslint-disable-next-line @next/next/no-img-element
-                          : <img src={url} alt="" className="size-full object-cover" />}
-                        {vid && <Film size={16} className="absolute right-2 top-2 text-white drop-shadow" />}
-                      </span>
-                    )}
-                    <span className="flex flex-1 flex-col gap-1.5 p-3" style={media ? undefined : { borderTop: `3px solid ${color}` }}>
-                      <span className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider" style={{ color }}>
-                        <KindDot kind={r.kind} /> {labels.kinds[r.kind].label}
-                      </span>
-                      <span className="line-clamp-2 text-[14px] font-semibold leading-snug">{short(r.title)}</span>
-                      <span className="mt-auto flex items-center justify-between gap-2 pt-0.5">
-                        <span className="truncate text-[11px] text-muted">{r.castName ? `${r.castName} · ` : ""}{fmtTime(r.time)}</span>
-                        <StatusBadge status={r.status} className="shrink-0" />
-                      </span>
-                    </span>
-                  </button>
-                </li>
+                <div key={d} className={clsx("min-w-0 rounded-xl p-1.5", d === today ? "bg-accent-soft/60" : "bg-surface2/50")}>
+                  <p className={clsx("px-1 pb-1.5 pt-0.5 text-[11px] font-bold uppercase tracking-wider", d === today ? "text-accent" : "text-muted")}>{name} <span className="font-semibold">{fmtDate(d, { month: "short", day: "numeric" })}</span></p>
+                  <div className="space-y-1.5">{items.map((r) => <Tile key={r.id} r={r} small />)}</div>
+                  {!items.length && <p className="px-1 py-3 text-center text-[11px] text-muted/60">·</p>}
+                </div>
               );
             })}
-          </ul>
+          </div>
         </section>
       ))}
+      <div className={clsx("space-y-5", sort === "date" && "md:hidden")}>
+        {groups.map(([key, items]) => (
+          <section key={key}>
+            <h3 className={clsx("sticky top-0 z-10 -mx-4 px-4 md:mx-0 md:px-0 py-2 bg-bg/95 backdrop-blur text-[13px] font-bold uppercase tracking-[.08em]", sort === "date" && key === today ? "text-accent" : "text-muted")}>
+              {sort === "date" ? <>{key === today ? "Today · " : ""}{fmtDate(key, { weekday: "long", month: "short", day: "numeric" })}</> : <>{key} · {items.length}</>}
+            </h3>
+            <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-4 xl:grid-cols-5" aria-label="Post grid">
+              {items.map((r) => <li key={r.id}><Tile r={r} /></li>)}
+            </ul>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }
