@@ -12,7 +12,7 @@ import { KindDot, Platforms, StatusBadge, btn, field, Empty } from "./ui";
 import { NewPostButton } from "./CreatePost";
 import { CalendarView } from "./CalendarView";
 import { useSignedUrls } from "./MediaManager";
-import { KIND_META } from "@/lib/ui";
+import { KIND_META, PLATFORM_LABEL } from "@/lib/ui";
 import type { MediaRow } from "@/lib/types";
 
 export interface Row {
@@ -24,8 +24,8 @@ const CHIPS = ["All", "Needs approval", "Late", "Approved", "Idea"] as const;
 type View = "list" | "grid" | "calendar";
 const short = (t: string) => t.split("·").pop()!.replace(/\s*\(.*$/, "").trim() || t;
 
-export function PostsList({ rows, cast, today, readOnly, initial }: {
-  rows: Row[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean; initial: { cast?: string; phase?: string; status?: string; view?: string };
+export function PostsList({ rows, cast, today, readOnly, initial, internal }: {
+  rows: Row[]; cast: { id: string; name: string }[]; today: string; readOnly: boolean; initial: { cast?: string; phase?: string; status?: string; view?: string }; internal?: boolean;
 }) {
   const open = useOpenPost();
   const openId = usePostId();
@@ -46,6 +46,7 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
   const [chip, setChip] = useState<(typeof CHIPS)[number]>(initial.status === "late" ? "Late" : "All");
   const [castId, setCastId] = useState(initial.cast ?? "");
   const [view, setView] = useState<View>(initial.view === "grid" || initial.view === "calendar" ? initial.view : "list");
+  const [platform, setPlatform] = useState("");
   const [tasks, setTasks] = useState(false);
   const [earlier, setEarlier] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -62,13 +63,14 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
     if (!tasks && r.kind === "task") return false;
     if (!earlier && chip !== "Late" && r.date < addDays(today, -7)) return false;
     if (castId && r.castId !== castId) return false;
+    if (platform && !r.platforms.includes(platform)) return false;
     if (initial.phase && r.phase !== initial.phase) return false;
     if (q && !`${r.title} ${r.castName ?? ""} ${r.owner ?? ""}`.toLowerCase().includes(q.toLowerCase())) return false;
     if (chip === "Needs approval") return r.status === "Ready for approval";
     if (chip === "Late") return r.kind !== "task" && r.date <= addDays(today, 2) && !["Approved", "Scheduled", "Live", "Done"].includes(r.status);
     if (chip === "All") return true;
     return r.status === chip;
-  }), [rows, q, chip, castId, tasks, earlier, today, initial.phase]);
+  }), [rows, q, chip, castId, platform, tasks, earlier, today, initial.phase]);
 
   const groups = useMemo(() => {
     const keyOf = (r: Row) => sort === "date" ? r.date : sort === "status" ? r.status : sort === "cast" ? r.castName ?? "No cast member" : r.owner ?? "No owner";
@@ -135,10 +137,15 @@ export function PostsList({ rows, cast, today, readOnly, initial }: {
           <button key={c} aria-pressed={chip === c} onClick={() => setChip(c)}
             className={clsx("shrink-0 h-9 rounded-full px-4 text-[13px] font-semibold border", chip === c ? "bg-ink text-white border-ink" : "bg-surface border-line")}>{c}</button>
         ))}
-        <select aria-label="Cast member" value={castId} onChange={(e) => setCastId(e.target.value)} className={clsx(field, "!w-auto !py-1.5 h-9 !text-[13px] shrink-0")}>
-          <option value="">Everyone</option>
-          {cast.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        {internal
+          ? <select aria-label="Platform" value={platform} onChange={(e) => setPlatform(e.target.value)} className={clsx(field, "!w-auto !py-1.5 h-9 !text-[13px] shrink-0")}>
+              <option value="">All platforms</option>
+              {["instagram", "facebook", "youtube", "linkedin"].map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p] ?? p}</option>)}
+            </select>
+          : <select aria-label="Cast member" value={castId} onChange={(e) => setCastId(e.target.value)} className={clsx(field, "!w-auto !py-1.5 h-9 !text-[13px] shrink-0")}>
+              <option value="">Everyone</option>
+              {cast.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>}
         <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className={clsx(field, "!w-auto !py-1.5 h-9 !text-[13px] shrink-0")}>
           <option value="date">Sort: date</option><option value="status">Sort: status</option><option value="cast">Sort: cast member</option><option value="owner">Sort: owner</option>
         </select>
