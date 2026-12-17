@@ -74,7 +74,7 @@ export function CastDirectory({ groups, readOnly }: { groups: Group[]; readOnly:
         </label>
         {wheres.length > 1 && (
           <select aria-label="Season and cohort" value={where} onChange={(e) => setWhere(e.target.value)} className={clsx(field, "!w-auto shrink-0")}>
-            <option value="">All seasons</option>
+            <option value="">All seasons and cohorts</option>
             {wheres.map((x) => <option key={x} value={x}>{x}</option>)}
           </select>
         )}
