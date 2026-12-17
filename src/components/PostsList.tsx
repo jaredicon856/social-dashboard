@@ -194,7 +194,6 @@ export function PostsList({ rows, cast, today, readOnly, initial, internal, peop
             {([
               ["Week", () => setRange({ from: mondayOf(today), to: addDays(mondayOf(today), 6) }), !!range && range.from === mondayOf(today) && range.to === addDays(mondayOf(today), 6)],
               ["Month", () => setRange({ from: `${today.slice(0, 8)}01`, to: monthEnd(today) }), !!range && range.from === `${today.slice(0, 8)}01` && range.to === monthEnd(today)],
-              ["Next 30 days", () => setRange({ from: today, to: addDays(today, 30) }), !!range && range.from === today && range.to === addDays(today, 30)],
               ["All dates", () => setRange(null), !range],
             ] as const).map(([l, f, on]) => (
               <button key={l} aria-pressed={on} onClick={f} className={clsx("shrink-0 h-9 rounded-full px-3.5 text-[13px] font-semibold border", on ? "bg-ink text-white border-ink" : "bg-surface border-line")}>{l === "Week" ? "This week" : l === "Month" ? "This month" : l}</button>
