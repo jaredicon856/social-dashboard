@@ -339,6 +339,48 @@ export async function addCastPlan(castId: string, templateId: string, episodeDat
   })) as Result;
 }
 
+/** Take a person's spotlight plan away: the posts and tasks it built go, with their files. Posts added by hand stay. */
+async function dropCastPlan(sb: Sb, castId: string): Promise<Result> {
+  const { data: cycle } = await sb.from("social_cycles").select("id").eq("cast_member_id", castId).eq("kind", "cast").maybeSingle();
+  if (!cycle) return { ok: true } as Result;
+  const { data: posts } = await sb.from("social_posts").select("id").eq("cycle_id", cycle.id);
+  const ids = (posts ?? []).map((p) => p.id);
+  if (ids.length) {
+    const { data: files } = await sb.from("social_media").select("storage_path").in("post_id", ids);
+    const paths = (files ?? []).map((f) => f.storage_path).filter(Boolean) as string[];
+    if (paths.length) await sb.storage.from("social_media").remove(paths);
+    const { error } = await sb.from("social_posts").delete().in("id", ids);
+    if (error) return fail(error.message);
+  }
+  const { error: ce } = await sb.from("social_cycles").delete().eq("id", cycle.id);
+  if (ce) return fail(ce.message);
+  return { ok: true } as Result;
+}
+
+export async function removeCastPlan(castId: string): Promise<Result> {
+  return (await guard(async () => {
+    const r = await dropCastPlan(await db(), castId);
+    if (r.ok) refresh();
+    return r;
+  })) as Result;
+}
+
+/** Switch a person to another spotlight template. Their plan is rebuilt from it, so edits made to the old plan's posts are lost. */
+export async function changeCastPlan(castId: string, templateId: string, includeOptional = false): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { data: m } = await sb.from("social_cast_members").select("id,name,season_id,episode_date").eq("id", castId).single();
+    if (!m) return fail("Cast member not found.");
+    if (!m.episode_date) return fail("Add their episode date first. The plan is counted from it.");
+    const d = await dropCastPlan(sb, castId);
+    if (!d.ok) return d;
+    const r = await buildCastPlan(sb, { id: m.id, name: m.name, seasonId: m.season_id }, m.episode_date, templateId, includeOptional);
+    if (!r.ok) return r;
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
 /** Delete a cast member with their posts and files for good. The screen asks "are you sure" first. */
 export async function deleteCast(id: string): Promise<Result> {
   return (await guard(async () => {
