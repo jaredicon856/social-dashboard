@@ -156,13 +156,13 @@ describe("approval rules", () => {
 });
 
 describe("the SOP 02 gate", () => {
-  it("applies to every forward route past Ready for approval", () => {
+  it("gates only approval; planning and marking Live need no content", () => {
     expect(needsPreCheck("Idea", "Approved")).toBe(true);
-    expect(needsPreCheck("Idea", "Ready for approval")).toBe(true);
-    expect(needsPreCheck("In progress", "Live")).toBe(true);
+    expect(needsPreCheck("Idea", "Ready for approval")).toBe(false);
+    expect(needsPreCheck("In progress", "Live")).toBe(false);
   });
-  it("does not apply to moves that start at or after the gate, or stay before it", () => {
-    expect(needsPreCheck("Ready for approval", "Approved")).toBe(false);
+  it("does not apply once approved, or to planning moves", () => {
+    expect(needsPreCheck("Ready for approval", "Approved")).toBe(true);
     expect(needsPreCheck("Approved", "Scheduled")).toBe(false);
     expect(needsPreCheck("Idea", "In progress")).toBe(false);
     expect(needsPreCheck("Done", "Idea")).toBe(false);

@@ -44,7 +44,7 @@ const NAME: Record<string, string> = { instagram: "Instagram", facebook: "Facebo
 const VIDEO_FORMATS = ["reel", "short", "full"];
 const COVER_FORMATS = ["reel", "full"];
 
-/** SOP 02 pre-post check. The post cannot move to Ready for approval until failures is empty. */
+/** SOP 02 pre-post check. The post cannot be Approved until failures is empty. */
 export function preSubmitCheck(p: CheckInput): { ok: boolean; failures: CheckFailure[] } {
   const f: CheckFailure[] = [];
   if (p.platforms.length === 0) f.push({ code: "no_platform", message: "Pick at least one platform." });
@@ -67,8 +67,8 @@ export function preSubmitCheck(p: CheckInput): { ok: boolean; failures: CheckFai
   return { ok: f.length === 0, failures: f };
 }
 
-/** Any forward move that lands on or past "Ready for approval" must pass the SOP 02 check first, so no route skips it. */
+/** The SOP 02 check gates only the approval itself. Planning a post (Idea, In progress, Ready for approval) and marking it Live or Done never need full content. */
 export function needsPreCheck(from: Status, to: Status): boolean {
-  const gate = idx("Ready for approval");
-  return idx(from) < gate && idx(to) >= gate;
+  const gate = idx("Approved");
+  return idx(from) < gate && (to === "Approved" || to === "Scheduled");
 }
