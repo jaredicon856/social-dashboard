@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { FIXTURES } from "./fixtures-flag";
 import { createClient } from "./supabase/server";
 import {
-  applyStoryRule, needsPreCheck, generateCastCycle, generateCohortReveals, moveByHand, onEdit, resetToTemplate,
+  applyStoryRule, diffDays, needsPreCheck, generateCastCycle, generateCohortReveals, moveByHand, onEdit, resetToTemplate,
   rescheduleCycle, type EditedField, type Platform, type Status,
 } from "./scheduling";
 import { runCheck } from "./check";
@@ -264,11 +264,71 @@ export async function createPost(input: {
 type Sb = Awaited<ReturnType<typeof db>>;
 
 /** Build one person's spotlight plan from a Speaker Cycle template, counted from their episode date. */
+/** The extra plans: Teaser Package (counted from the send date) and Podcast Release (counted from the release day). */
+export async function addExtraPlan(castId: string, templateId: string, anchorDate: string, airDate?: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const [{ data: m }, { data: tpl }] = await Promise.all([
+      sb.from("social_cast_members").select("id,name,season_id,episode_date").eq("id", castId).single(),
+      sb.from("social_templates").select("id,config").eq("id", templateId).eq("kind", "speaker_cycle").single(),
+    ]);
+    if (!m) return fail("Cast member not found.");
+    const anchor = (tpl?.config as { anchor?: string } | null)?.anchor;
+    if (!tpl || !anchor) return fail("Pick a Teaser Package or Podcast Release template.");
+    if (!anchorDate) return fail(anchor === "package_send" ? "Add the package send date." : "Add the podcast release date.");
+    if (anchor === "package_send" && !airDate) return fail("Add the episode air date. The email needs it.");
+    if (anchor === "podcast_release" && m.episode_date && Math.abs(diffDays(anchorDate, m.episode_date)) < 5)
+      return fail(`The podcast release needs to sit at least 5 days from their Speaker Spotlight episode (${m.episode_date}).`);
+    const { data: have } = await sb.from("social_cycles").select("id").eq("cast_member_id", castId).eq("kind", "extra").eq("template_id", templateId).maybeSingle();
+    if (have) return fail("This person already has that plan. Remove it first to rebuild it.");
+    const { data: steps } = await sb.from("social_template_steps").select("*").eq("template_id", templateId);
+    const { data: season } = m.season_id ? await sb.from("social_seasons").select("number").eq("id", m.season_id).single() : { data: null };
+    const { data: cycle, error: ce } = await sb.from("social_cycles").insert({ kind: "extra", template_id: templateId, cast_member_id: castId, anchor_date: anchorDate, air_date: airDate || null }).select("id").single();
+    if (ce) return fail(ce.message);
+    const items = generateCastCycle(((steps ?? []) as StepRow[]).map(toEngineStep), anchorDate, { name: m.name, season: season?.number, includeOptional: false });
+    const { data: posts, error: pe } = await sb.from("social_posts").insert(items.map((i) => ({
+      cycle_id: cycle.id, template_step_id: i.stepId, cast_member_id: castId, item_kind: i.itemKind, title: i.title, post_type: i.postType, phase: i.phase,
+      mix: i.mix, goal: i.goal, base_placement: i.basePlacement, placement: i.placement, scheduled_date: i.date, scheduled_time: timeFor(i),
+      owner_text: i.ownerText, hook: i.hook, cta: i.cta, source_footage: i.sourceFootage, sop_ref: i.sopRef,
+      notes: [i.notes, anchor === "package_send" && airDate ? `Episode air date: ${airDate}` : null].filter(Boolean).join("\n") || null,
+    }))).select("id,template_step_id,item_kind");
+    if (pe) { await sb.from("social_cycles").delete().eq("id", cycle.id); return fail(pe.message); }
+    const plat = (posts ?? []).filter((p) => p.item_kind === "post").flatMap((p) =>
+      (items.find((i) => i.stepId === p.template_step_id)?.platforms ?? []).map((pl) => ({ post_id: p.id, platform: pl })));
+    if (plat.length) await sb.from("social_post_platforms").insert(plat);
+    await recomputePlacements(sb);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
+export async function removeExtraPlan(cycleId: string): Promise<Result> {
+  return (await guard(async () => {
+    const sb = await db();
+    const { data: cycle } = await sb.from("social_cycles").select("id,kind").eq("id", cycleId).single();
+    if (!cycle || cycle.kind !== "extra") return fail("Plan not found.");
+    const { data: posts } = await sb.from("social_posts").select("id").eq("cycle_id", cycleId);
+    const ids = (posts ?? []).map((p) => p.id);
+    if (ids.length) {
+      const { data: files } = await sb.from("social_media").select("storage_path").in("post_id", ids);
+      const paths = (files ?? []).map((f) => f.storage_path).filter(Boolean) as string[];
+      if (paths.length) await sb.storage.from("social_media").remove(paths);
+      const { error } = await sb.from("social_posts").delete().in("id", ids);
+      if (error) return fail(error.message);
+    }
+    const { error } = await sb.from("social_cycles").delete().eq("id", cycleId);
+    if (error) return fail(error.message);
+    refresh();
+    return { ok: true } as Result;
+  })) as Result;
+}
+
 async function buildCastPlan(sb: Sb, cast: { id: string; name: string; seasonId: string | null }, episodeDate: string, templateId: string | null, includeOptional: boolean): Promise<Result> {
   const { data: tpl } = templateId
-    ? await sb.from("social_templates").select("id").eq("id", templateId).eq("kind", "speaker_cycle").single()
-    : await sb.from("social_templates").select("id").eq("kind", "speaker_cycle").eq("active", true).order("updated_at").limit(1).single();
+    ? await sb.from("social_templates").select("id,config").eq("id", templateId).eq("kind", "speaker_cycle").single()
+    : await sb.from("social_templates").select("id,config").eq("kind", "speaker_cycle").eq("active", true).is("config->anchor", null).order("updated_at").limit(1).single();
   if (!tpl) return fail("No Speaker Cycle template found.");
+  if ((tpl.config as { anchor?: string } | null)?.anchor) return fail("That template counts from its own date. Add it as an extra plan instead.");
   const { data: steps } = await sb.from("social_template_steps").select("*").eq("template_id", tpl.id);
   const { data: season } = cast.seasonId ? await sb.from("social_seasons").select("number").eq("id", cast.seasonId).single() : { data: null };
   const { data: cycle } = await sb.from("social_cycles").insert({ kind: "cast", template_id: tpl.id, cast_member_id: cast.id, anchor_date: episodeDate }).select("id").single();

@@ -82,12 +82,13 @@ export interface CastRow {
 }
 export interface CycleRow {
   id: string;
-  kind: "cast" | "cohort" | "organic";
+  kind: "cast" | "cohort" | "organic" | "extra";
   template_id: string;
   cast_member_id: string | null;
   cohort_id: string | null;
   anchor_date: string;
   repeat_weeks: number | null;
+  air_date?: string | null;
 }
 export interface StepRow {
   id: string; template_id: string; position: number; step: string; item_kind: ItemKind;
@@ -97,6 +98,9 @@ export interface StepRow {
   sop_ref: string | null; notes: string | null; optional: boolean; repeat_per_member: boolean;
   calendar_label: string | null;
 }
+/** Extra spotlight-type plans count from their own date: the package send day or the podcast release day. */
+export const ANCHORS = { package_send: { label: "Package send date", short: "T", blurb: "Counted from the day the package is sent (T)." }, podcast_release: { label: "Podcast release date", short: "P", blurb: "Counted from the podcast release day (P)." } } as const;
+export const anchorOf = (t: { config?: Record<string, unknown> | null }): keyof typeof ANCHORS | null => { const a = t.config?.anchor; return a === "package_send" || a === "podcast_release" ? a : null; };
 export interface TemplateRow { id: string; kind: "speaker_cycle" | "organic_week" | "cohort_reveal"; name: string; config: Record<string, unknown>; active?: boolean }
 export interface AllowedEmailRow { email: string; display_name: string | null; active: boolean }
 

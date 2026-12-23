@@ -3,14 +3,25 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { addCastPlan, changeCastPlan, removeCastPlan } from "@/lib/actions";
+import { addCastPlan, addExtraPlan, changeCastPlan, removeCastPlan, removeExtraPlan } from "@/lib/actions";
+import { ANCHORS } from "@/lib/types";
 import { Card, btn, field } from "./ui";
 import { ConfirmDelete } from "./ConfirmDelete";
 
 /** Which plans a person is on, and a way to give them a spotlight plan once their episode is recorded. */
-export function CastPlans({ castId, active, templates, episodeDate, readOnly }: {
+type Extra = { id: string; name: string; count: number; date: string; airDate: string | null; anchor: keyof typeof ANCHORS };
+export function CastPlans({ castId, active, templates, episodeDate, readOnly, extras = [], extraTemplates = [] }: {
   castId: string; active: { name: string; count: number; spotlight?: boolean }[]; templates: { id: string; name: string }[]; episodeDate: string | null; readOnly: boolean;
+  extras?: Extra[]; extraTemplates?: { id: string; name: string; anchor: keyof typeof ANCHORS }[];
 }) {
+  const [xAdding, setXAdding] = useState(false);
+  const [xTpl, setXTpl] = useState(extraTemplates[0]?.id ?? "");
+  const [xDate, setXDate] = useState("");
+  const [xAir, setXAir] = useState(episodeDate ?? "");
+  const [xErr, setXErr] = useState<string | null>(null);
+  const [xRemove, setXRemove] = useState<string | null>(null);
+  const xAnchor = extraTemplates.find((t) => t.id === xTpl)?.anchor;
+  const xLeft = extraTemplates.filter((t) => !extras.some((e) => e.name === t.name));
   const router = useRouter();
   const [pending, start] = useTransition();
   const [tpl, setTpl] = useState(templates[0]?.id ?? "");
@@ -36,6 +47,12 @@ export function CastPlans({ castId, active, templates, episodeDate, readOnly }: 
             </>}
           </span>
         ))}
+        {extras.map((x) => (
+          <span key={x.id} className="inline-flex items-center gap-1 rounded-full bg-accent-soft py-1 pl-3 pr-1.5 text-[13px] font-semibold text-accent">
+            {x.name} · {x.count} items · {ANCHORS[x.anchor].short} = {x.date}{x.airDate ? ` · airs ${x.airDate}` : ""}
+            {!readOnly && <button type="button" onClick={() => setXRemove(x.id)} aria-label={`Remove ${x.name}`} className="grid size-6 place-items-center rounded-full hover:bg-accent/15"><Trash2 size={13} /></button>}
+          </span>
+        ))}
         {!readOnly && !hasSpotlight && templates.length > 0 && !adding && <button type="button" onClick={() => setAdding(true)} className={`${btn.small} ml-auto`}><Plus size={14} /> Add a plan</button>}
       </div>
       {changing && hasSpotlight && (
@@ -55,6 +72,30 @@ export function CastPlans({ castId, active, templates, episodeDate, readOnly }: 
         onConfirm={() => start(async () => { const r = await removeCastPlan(castId); setAskRemove(false); if (!r.ok) return setErr(r.error ?? "Couldn't remove it."); router.refresh(); })} />
       <ConfirmDelete open={askChange} onOpenChange={setAskChange} busy={pending} what="The current posts and tasks of this plan will be deleted and rebuilt from the new template."
         onConfirm={() => start(async () => { const r = await changeCastPlan(castId, tpl, false); setAskChange(false); if (!r.ok) return setErr(r.error ?? "Couldn't switch the plan."); setChanging(false); setErr(null); router.refresh(); })} />
+      {!readOnly && xLeft.length > 0 && !xAdding && <div className="mt-3"><button type="button" onClick={() => { setXAdding(true); setXTpl(xLeft[0].id); }} className={btn.small}><Plus size={14} /> Add teaser or podcast plan</button></div>}
+      {xAdding && (
+        <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={(e) => {
+          e.preventDefault();
+          start(async () => {
+            const r = await addExtraPlan(castId, xTpl, xDate, xAnchor === "package_send" ? xAir : undefined);
+            if (!r.ok) return setXErr(r.error ?? "Couldn't add the plan.");
+            setXAdding(false); setXErr(null); setXDate(""); router.refresh();
+          });
+        }}>
+          <label className="block"><span className="label">Plan</span>
+            <select value={xTpl} onChange={(e) => setXTpl(e.target.value)} className={field}>{xLeft.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+          <label className="block"><span className="label">{xAnchor ? ANCHORS[xAnchor].label : "Date"}</span><input type="date" required value={xDate} onChange={(e) => setXDate(e.target.value)} className={field} /></label>
+          {xAnchor === "package_send" && <label className="block"><span className="label">Episode air date</span><input type="date" required value={xAir} onChange={(e) => setXAir(e.target.value)} className={field} /></label>}
+          {xAnchor === "podcast_release" && <p className="self-end text-xs text-muted">Keep the release at least 5 days from their Speaker Spotlight episode.</p>}
+          <div className="flex items-end gap-2">
+            <button disabled={pending || !xTpl || !xDate} className={btn.primary}>{pending ? "Building…" : "Build plan"}</button>
+            <button type="button" onClick={() => { setXAdding(false); setXErr(null); }} className={btn.small}>Cancel</button>
+          </div>
+          {xErr && <p role="alert" className="rounded-xl bg-hot-soft px-4 py-2.5 text-sm text-hot sm:col-span-2">{xErr}</p>}
+        </form>
+      )}
+      <ConfirmDelete open={xRemove !== null} onOpenChange={(o) => !o && setXRemove(null)} busy={pending} what="This plan's posts and tasks and their files will be removed."
+        onConfirm={() => start(async () => { const r = await removeExtraPlan(xRemove!); setXRemove(null); if (!r.ok) return setXErr(r.error ?? "Couldn't remove it."); router.refresh(); })} />
       {adding && (
         <form className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto_auto]" onSubmit={(e) => {
           e.preventDefault();

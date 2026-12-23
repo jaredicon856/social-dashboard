@@ -27,7 +27,8 @@ export function StepEditor({ template, step, weekday, onClose, readOnly }: { tem
   const [err, setErr] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState(false);
   const organic = template.kind === "organic_week";
-  const unit = template.kind === "cohort_reveal" ? "cohort start" : "episode";
+  const anchor = template.config?.anchor;
+  const unit = template.kind === "cohort_reveal" ? "cohort start" : anchor === "package_send" ? "package send day" : anchor === "podcast_release" ? "podcast release day" : "episode";
   const set = <K extends keyof StepInput>(k: K, v: StepInput[K]) => setF((s) => ({ ...s, [k]: v }));
   const txt = (k: keyof StepInput) => ({ value: (f[k] as string | null) ?? "", onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => set(k, (e.target.value || null) as never) });
   const isPost = f.item_kind === "post";

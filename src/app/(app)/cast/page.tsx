@@ -1,3 +1,4 @@
+import { anchorOf } from "@/lib/types";
 import Link from "next/link";
 import { loadWorkspace } from "@/lib/data";
 import { diffDays } from "@/lib/scheduling";
@@ -24,6 +25,7 @@ export default async function CastPage({ searchParams }: { searchParams: Promise
     return [
       ...(own ? [w.templates.find((t) => t.id === own.template_id)?.name ?? "Spotlight plan"] : []),
       ...(reveal ? ["Cohort reveal"] : []),
+      ...w.cycles.filter((cy) => cy.kind === "extra" && cy.cast_member_id === m.id).map((cy) => w.templates.find((t) => t.id === cy.template_id)?.name ?? "Extra plan"),
     ];
   };
   const person = (m: (typeof w.cast)[number]) => {
@@ -51,7 +53,7 @@ export default async function CastPage({ searchParams }: { searchParams: Promise
   }
   return (
     <>
-      <PageHeader help="cast" title="Cast" sub="Each person has their own six-week plan, counted from their episode date." actions={<AddCast seasons={w.seasons} cohorts={w.cohorts} templates={w.templates.filter((t) => t.kind === "speaker_cycle" && t.active !== false)} readOnly={w.readOnly} />} />
+      <PageHeader help="cast" title="Cast" sub="Each person has their own six-week plan, counted from their episode date." actions={<AddCast seasons={w.seasons} cohorts={w.cohorts} templates={w.templates.filter((t) => t.kind === "speaker_cycle" && t.active !== false && !anchorOf(t))} readOnly={w.readOnly} />} />
       <p className="mb-4 text-sm"><Link href="/cast?view=list" className="font-semibold text-accent">Cast posts: see every speaker post as a list, grid or calendar →</Link></p>
       <CastDirectory readOnly={w.readOnly} groups={people} />
     </>

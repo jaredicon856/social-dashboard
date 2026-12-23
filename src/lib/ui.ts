@@ -20,7 +20,7 @@ export function kindOf(p: PostRow, kinds: Map<string, string>): Kind {
   if (p.item_kind === "task") return "task";
   const ck = p.cycle_id ? kinds.get(p.cycle_id) : undefined;
   if (ck === "cohort" || (p.post_type ?? "").startsWith("Cast reveal")) return "reveal";
-  if (ck === "cast") return "speaker";
+  if (ck === "cast" || ck === "extra") return "speaker";
   if (p.placement === "Reshare") return "reshare";
   if (p.placement === "Story") return "story";
   return "organic";
