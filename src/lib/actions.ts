@@ -285,7 +285,10 @@ export async function addExtraPlan(castId: string, templateId: string, anchorDat
     const { data: season } = m.season_id ? await sb.from("social_seasons").select("number").eq("id", m.season_id).single() : { data: null };
     const { data: cycle, error: ce } = await sb.from("social_cycles").insert({ kind: "extra", template_id: templateId, cast_member_id: castId, anchor_date: anchorDate, air_date: airDate || null }).select("id").single();
     if (ce) return fail(ce.message);
-    const items = generateCastCycle(((steps ?? []) as StepRow[]).map(toEngineStep), anchorDate, { name: m.name, season: season?.number, includeOptional: false });
+    const nice = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+    const fill = (t: string | null) => (t == null ? null : t.replace(/\[episode air date\]/gi, airDate ? nice(airDate) : "[episode air date]").replace(/\[release day\]/gi, anchor === "podcast_release" ? nice(anchorDate) : "[release day]"));
+    const items = generateCastCycle(((steps ?? []) as StepRow[]).map(toEngineStep), anchorDate, { name: m.name, season: season?.number, includeOptional: false })
+      .map((i) => ({ ...i, hook: fill(i.hook), cta: fill(i.cta) }));
     const { data: posts, error: pe } = await sb.from("social_posts").insert(items.map((i) => ({
       cycle_id: cycle.id, template_step_id: i.stepId, cast_member_id: castId, item_kind: i.itemKind, title: i.title, post_type: i.postType, phase: i.phase,
       mix: i.mix, goal: i.goal, base_placement: i.basePlacement, placement: i.placement, scheduled_date: i.date, scheduled_time: timeFor(i),
