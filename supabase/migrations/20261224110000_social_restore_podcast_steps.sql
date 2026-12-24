@@ -1,0 +1,3 @@
+-- Restore the two Speaker Cycle steps deleted on Dec 21 (cast reveal podcast with Justin, E-7; optional Jason Blair podcast clip, E+5),
+-- with the sheet's wording. The "use Podcast Release" note now sits on the podcast clip step the card named.
+-- Applied through the Supabase migration tool; see the step rows in social_template_steps for the full text.
